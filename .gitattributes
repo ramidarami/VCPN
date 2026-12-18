@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# The engine fingerprint includes exact module bytes, including line endings.
+vcpn/*.py -text
+vcpn/demo_data/*.txt -text
+docs/*.png binary

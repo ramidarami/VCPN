@@ -1,0 +1,267 @@
+"""One approved developer workspace per running service. No browser can change roots."""
+from collections import deque
+import json
+import threading
+import time
+
+from . import core, workspace as ws
+
+
+class Activity:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.events = deque(maxlen=80)
+        self.active = {}
+        self.counts = dict(requests=0, injected=0, completed=0, errors=0, code_blocks=0,
+                           input_tokens=0, output_tokens=0, unknown=0)
+        self.last = None
+        self.seq = 0
+
+    def emit(self, kind, *, at=None, **record):
+        with self.lock:
+            self.seq += 1
+            rid = record.get('request_id')
+            if kind == 'relay_request':
+                self.counts['requests'] += 1
+                self.counts['injected'] += int(record['injected'])
+                self.active[rid] = dict(record)
+            elif kind == 'relay_usage':
+                if rid in self.active:
+                    self.active[rid].update(record)
+                return
+            elif kind == 'relay_response':
+                self.active.pop(rid, None)
+                self.last = dict(record)
+                self.counts['completed' if record['outcome']=='done' else 'errors'] += 1
+                for key in ('input_tokens','output_tokens','code_blocks'):
+                    self.counts[key] += record.get(key) or 0
+                if any(record.get(k) is None for k in ('input_tokens','output_tokens')):
+                    self.counts['unknown'] += 1
+            self.events.appendleft(dict(seq=self.seq, at=at if at is not None else int(time.time()),
+                                        kind=kind, **record))
+
+    def read(self):
+        with self.lock:
+            return dict(**self.counts, last=self.last, active=[dict(v) for v in self.active.values()],
+                        events=list(self.events), seq=self.seq)
+
+
+def _string(value):
+    if not isinstance(value,str):
+        raise ValueError('Expected text.')
+    return value.strip()
+
+
+def _bool(value):
+    if type(value) is not bool:
+        raise ValueError('Expected a toggle.')
+    return value
+
+
+class Service:
+    def __init__(self, root, folder):
+        from .watch import Guard, discover
+        from .connections import Connections
+        self.root, self.folder = root, folder
+        self.lock = threading.RLock()
+        self.activity = Activity()
+        self.emit = self.activity.emit
+        self.config = ws.settings(root, folder)
+        self.connections = Connections(root, folder)
+        self.guard = Guard(root, folder, self.emit)
+        self.discovery = discover(root)
+        if self.config['mode']=='off' and self.discovery['framework']:
+            self.config['framework'] = self.discovery['framework']
+        self.relay = None
+        self.engines = []
+        self.confirmed = False
+        self.running = False
+        self.seen = {}
+        self.clients = self.connections.scan()
+        from .devices import Devices
+        self.devices = Devices(self)
+
+    def _ensure(self):
+        if ws.binding(self.root) != self.config['directory']:
+            raise ValueError('Project replaced. Close the console.')
+
+    def _write(self, config):
+        ws.save(self.folder/'settings.json', config)
+        self.config = config
+
+    def _options(self):
+        self._ensure()
+        if not self.confirmed:
+            raise ValueError('Confirm the upstream for this session.')
+        return self.config.copy()
+
+    def context(self, strength):
+        self._ensure()
+        return ws.public_memory(self.config, ws.capsule(self.root), self.guard.status(), strength)
+
+    def _configure(self, cfg):
+        self.guard.configure(**{k:cfg[k] for k in ('mode','framework','automatic','auto_rollback')})
+
+    def _start_proxy(self, cfg):
+        from .relay import Relay
+        if self.relay is None:
+            server = Relay(cfg['port'],cfg['key'],self._options,self.context,self.emit)
+            try:
+                server.start()
+            except OSError as e:
+                raise ValueError('Local proxy port busy. Stop the other listener or select another port.') from e
+            self.relay = server
+            cfg['port'] = server.port
+
+    def start(self):
+        with self.lock:
+            self._ensure()
+            self._configure(self.config)
+            self.guard.start()
+            self.running = True
+            self.emit('service.ready')
+
+    def stop(self):
+        with self.lock:
+            self.running = False
+            self.confirmed = False
+            self.devices.close()
+            if self.relay:
+                self.relay.stop()
+                self.relay = None
+            self.guard.stop()
+
+    def action(self, op, data):
+        with self.lock:
+            self._ensure()
+            if op in ('devices','apply_devices','remove_devices','select_engine','device_key'):
+                return self.devices.action(op,data)
+            cfg = dict(self.config)
+            if op == 'memory':
+                cfg.update(goal=_string(data['goal']), decisions=_string(data['decisions']))
+                self._write(cfg)
+            elif op == 'engine':
+                if self.devices.sessions:
+                    raise ValueError('Pause the connected engines before choosing a manual upstream.')
+                origin = ws.check_endpoint(_string(data['upstream']))
+                if data.get('trust') is not True:
+                    raise ValueError('Confirm an operator-controlled, local-only engine first.')
+                if origin == 'http://127.0.0.1:' + str(cfg['port']):
+                    raise ValueError('A proxy cannot be its own upstream.')
+                if self.relay and origin!=cfg['upstream'] and self.activity.read()['active']:
+                    raise ValueError('Wait for the current generation to finish.')
+                if origin != cfg['upstream']:
+                    cfg['inject'] = False
+                cfg['upstream'] = origin
+                self._start_proxy(cfg)
+                if origin == 'http://127.0.0.1:' + str(cfg['port']):
+                    self.relay.stop()
+                    self.relay = None
+                    raise ValueError('Choose another port.')
+                self._write(cfg)
+                self.confirmed = True
+            elif op == 'disable':
+                self.devices.close()
+                self.confirmed = False
+                if self.relay:
+                    self.relay.stop()
+                    self.relay = None
+                self._write(dict(cfg, inject=False))
+            elif op == 'key':
+                if self.devices.primary:
+                    return {'key':self.devices.sessions[self.devices.primary]['key']}
+                if not self.confirmed or not self.relay:
+                    raise ValueError('Start the proxy first.')
+                return {'key': cfg['key']}
+            elif op == 'context':
+                if data['strength'] not in ('minimal','standard','strict'):
+                    raise ValueError('Unknown context strength.')
+                if _bool(data['inject']) and not (self.confirmed or self.devices.primary):
+                    raise ValueError('Confirm your upstream first.')
+                self._write(dict(cfg, strength=data['strength'], inject=data['inject']))
+            elif op == 'watch':
+                mode, framework = data['mode'], data['framework']
+                auto, restore = _bool(data['automatic']), _bool(data['auto_rollback'])
+                if mode not in ('off','local','hyperv') or framework not in ('unittest','pytest'):
+                    raise ValueError('Unknown verification mode.')
+                if mode == 'local' and (cfg['mode']!='local' or framework!=cfg['framework']) and data.get('trust') is not True:
+                    raise ValueError('Local tests need explicit trust for this project and runner.')
+                if mode=='off' and (auto or restore) or restore and not auto:
+                    raise ValueError('Enable tests before automatic rollback.')
+                if restore and (not cfg['auto_rollback'] or mode!=cfg['mode'] or framework!=cfg['framework']):
+                    if data.get('consent') is not True:
+                        raise ValueError('Automatic rollback needs separate confirmation.')
+                if mode=='hyperv' and framework=='pytest':
+                    raise ValueError('The isolated guest supports unittest only.')
+                if mode=='local' and framework=='pytest' and not self.discovery['pytest_available']:
+                    raise ValueError('Install pytest in this Python environment first.')
+                cfg.update(mode=mode, framework=framework, automatic=auto, auto_rollback=restore,
+                           trusted_python=ws.interpreter() if mode=='local' else None)
+                self._configure(cfg)
+                try:
+                    self._write(cfg)
+                except Exception:
+                    self._configure(self.config)
+                    raise
+            elif op == 'check':
+                self.guard.check()
+            elif op == 'rollback':
+                if not data.get('revision') or data.get('consent') is not True:
+                    raise ValueError('Review the revision before restoring.')
+                self.guard.rollback(data['revision'])
+            elif op == 'discover':
+                from .watch import discover
+                self.engines = ws.detect_engines(self.config['upstream'])
+                self.discovery = discover(self.root)
+                self.clients = self.connections.scan()
+            elif op in ('connect','disconnect'):
+                name = data['id']
+                if name not in {item['id'] for item in self.clients} or data.get('consent') is not True:
+                    raise ValueError('Confirm the selected host first.')
+                try:
+                    if op=='connect':
+                        from . import user_mcp
+                        if name in user_mcp.registered():
+                            raise ValueError('Already registered in the user profile. Remove it there first.')
+                        self.connections.connect(name, _bool(data.get('share_task', False)))
+                    else:
+                        self.connections.disconnect(name)
+                        ws.private(self.folder/('seen-'+name+'.json')).unlink(missing_ok=True)
+                        self.seen.pop(name,None)
+                finally:
+                    self.clients = self.connections.scan()
+            else:
+                raise ValueError('Unknown operation.')
+            self.emit('console.'+op)
+            return {'ok':True}
+
+    def status(self):
+        with self.lock:
+            self._ensure()
+            self.clients = self.connections.scan()
+            cfg = {k:v for k,v in self.config.items() if k not in ('key','directory','trusted_python')}
+            attached = []
+            for client in self.clients:
+                k = client['id']
+                signal = ws.load(self.folder/('seen-'+k+'.json')) if client['registered'] else None
+                if signal and signal != self.seen.get(k):
+                    self.seen[k] = signal
+                    self.emit('mcp.'+signal['stage'], client=k, at=signal.get('at'))
+                attached.append(dict(client, seen=signal))
+            from . import user_mcp
+            profiles=user_mcp.contacts(self.root,self.clients)
+            for entry in profiles:
+                k='user-'+entry['id']
+                signal=entry['seen']
+                if signal and self.seen.get(k)!=signal:
+                    self.seen[k]=signal
+                    self.emit('mcp.'+signal['stage'],client=entry['id'],at=signal['at'])
+            current=self.devices.sessions.get(self.devices.primary)
+            if current:
+                cfg['upstream']=current['origin']
+            proxy=current['relay'] if current else self.relay
+            return dict(name=self.root.name, config=cfg, id=self.folder.name, probe=self.engines,
+                        engines_confirmed=self.confirmed or bool(current), proxy=proxy.port if proxy else None,
+                        guard=self.guard.status(), discovery=self.discovery, activity=self.activity.read(),
+                        clients=attached, profiles=profiles, engine_count=len(self.devices.sessions),
+                        capsule=ws.capsule(self.root))

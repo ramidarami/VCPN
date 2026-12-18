@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    {
+      "id": "validate",
+      "goal": "Implement normalize(lines). Each line is a (sku, quantity) pair. Return a new dict mapping trimmed, uppercased nonempty string SKUs to the sum of their positive integer quantities. Reject bool, float, zero, negative quantities, malformed lines and empty orders with ValueError. Do not mutate input.",
+      "file": "orderdesk/order.py",
+      "symbol": "normalize",
+      "depends": [],
+      "tests": ["tests.test_checkout.Validation"]
+    },
+    {
+      "id": "reserve",
+      "goal": "Implement reserve(order, stock). order maps normalized SKUs to positive quantities. Return a new dict with the corresponding stock counts decremented, preserving other items. Raise ValueError for missing or insufficient stock and leave stock unchanged on any outcome.",
+      "file": "orderdesk/inventory.py",
+      "symbol": "reserve",
+      "depends": ["validate"],
+      "tests": ["tests.test_checkout.Inventory"]
+    },
+    {
+      "id": "discount",
+      "goal": "Implement discount(subtotal, coupon). subtotal is a nonnegative integer in cents. None gives 0. SAVE10 discounts 10%, rounded half up, capped at 500 cents. MEMBER discounts 250 cents when subtotal is at least 2000, otherwise 0. Raise ValueError for any other coupon. Return only the discount amount in cents. Use integer arithmetic.",
+      "file": "orderdesk/pricing.py",
+      "symbol": "discount",
+      "depends": ["validate"],
+      "tests": ["tests.test_checkout.Pricing"]
+    },
+    {
+      "id": "checkout",
+      "goal": "Implement checkout(lines, stock, prices, coupon=None, tender=None), using imported normalize, reserve and discount. Each prices[sku] is an integer unit price in cents. Reject a missing price with ValueError. Total is subtotal minus discount. None tender pays exact total, otherwise tender must be an int excluding bool and at least total or raise ValueError. Return a dict with keys items (sorted list of (sku, quantity) tuples), subtotal, discount, total, change, and stock (new remaining stock). Do not mutate inputs, including on failure.",
+      "file": "orderdesk/checkout.py",
+      "symbol": "checkout",
+      "depends": ["reserve", "discount"],
+      "tests": ["tests.test_checkout.Checkout"]
+    }
+  ]
+}

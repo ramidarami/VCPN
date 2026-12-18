@@ -1,0 +1,17 @@
+{
+  "objective": "Offer free shipping on large orders while keeping the small-order fee.",
+  "invariants": ["Preserve the small-order shipping fee."],
+  "nodes": [
+    {
+      "id": "fee", "file": "shop.py", "symbol": "shipping_fee",
+      "goal": "Charge five units unless the order qualifies for free shipping.",
+      "tests": ["tests.test_shop.Shipping.test_small_order"]
+    },
+    {
+      "id": "offer", "file": "shop.py", "symbol": "qualifies",
+      "goal": "Orders of at least fifty units qualify for free shipping.",
+      "depends": ["fee"],
+      "tests": ["tests.test_shop.Shipping.test_large_order"]
+    }
+  ]
+}

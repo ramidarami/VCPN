@@ -1,0 +1,42 @@
+# Changes
+
+## 0.1.0a11 · Guided setup
+
+- Windows launcher with offline installation, folder selection, a fresh shipping example and uninstall.
+- One project setup flow for goals, optional tools and checks. The overview recommends the next step.
+- Send a question through an approved local model connection without copying a URL or key. Context sharing starts off.
+- Show workspace-specific app activity and folder overrides. Restored snapshots and fresh checks have distinct states.
+
+## 0.1.0a10 · Choose your connections
+
+- Review available local APIs, offline profiles and conflicts together. Activate multiple authenticated proxies with separate keys.
+- Register a read-only progress tool in selected user profiles. Keep project goals and permission to execute tests separate.
+- Restore managed user settings through the console, `vcpn disconnect --all` or `vcpn uninstall`. Keep the environment for this alpha separate from older installations.
+
+## 0.1.0a9 · Editor connections and local console
+
+[Console guide](docs/CONSOLE.md) · [한국어 안내](docs/CONSOLE_KO.md)
+
+- Open `vcpn setup` in a working copy to discover tests, local engines and supported MCP hosts. Approve integrations individually. Reopen the controls with `vcpn console`. The read-only `board` remains available.
+- Watch stable file changes and compare test results with a passing snapshot. Local unittest and pytest runs require project trust. The Hyper-V watcher uses unittest. Automatic rollback requires separate approval.
+- Route compatible local chat clients through an authenticated loopback proxy. Optional project context goes before the latest user message. The console reports request counts and available token usage.
+- Back up supported project settings before adding MCP entries. Use `vcpn disconnect` for managed links or `vcpn uninstall` for cleanup and package removal. Manual client settings and project data remain.
+- Historical model measurements retain their original build labels. This release makes no new model performance claims.
+
+## 0.1.0a8 · Existing project workflow
+
+- Run `vcpn demo` directly from a wheel. The example checks its packaged inputs before running its scripted sessions.
+- Preview direct links between Python functions and unittest methods with `start`. Confirm the selected scope and source revision before creating a capsule.
+- Resume a task with `next`, export an isolated draft file outside the project and preview its exact diff with `review`. Experimental application requires the reviewed hash, Hyper-V and matching cumulative check receipts.
+- Follow verified progress on a local English or Korean board. The installed stdio server shares counts by default and offers task handoff through an opt-in read-only tool.
+- The repair policy is unchanged. Offline tests use fixed edits. Neither new model performance nor live Hyper-V verification of the external draft path is claimed.
+
+## 0.1.0a7 · Public alpha candidate
+
+- Carries forward the Python navigation engine from 0.1.0a6.dev22. Its opt-in navigation policy tracks helper calls, conditional writes, return components and earlier rejected drafts against their source revisions.
+- Checks the committed coverage record before switching identities or reporting an already-completed plan. A missing or altered current record blocks resumption when the receipt requires it.
+- Requires local execution consent for the scripted CLI path, since the chosen project supplies the tests.
+- Adds a three-step offline walkthrough and an optional progress-only MCP companion in the source distribution.
+- Includes the complete release test suite in the source distribution. The wheel carries the CLI and library.
+
+The published evidence describes earlier builds. No new model-performance claim is made for this release.
