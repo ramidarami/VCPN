@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 254" width="960" height="254" role="img" aria-label="Different Models One Destination: Session 1 saves goals, decisions, and verified snapshots to local .vcpn capsule; Session 2 picks up with another model or editor via local proxy or read-only MCP">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#111c30"/>
+    </linearGradient>
+    <linearGradient id="capsuleGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f253c"/>
+      <stop offset="100%" stop-color="#102033"/>
+    </linearGradient>
+    <marker id="arrow3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+  </defs>
+
+  <rect x="6" y="6" width="948" height="242" rx="18" fill="url(#bg3)" stroke="#233554" stroke-width="1.5"/>
+  <text x="32" y="36" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" letter-spacing="1.4">DIFFERENT MODELS. ONE DESTINATION. · MULTI-SESSION HANDOFF</text>
+
+  <!-- Left: Session 1 -->
+  <rect x="28" y="60" width="246" height="162" rx="14" fill="#132036" stroke="#334155" stroke-width="1.5"/>
+  <rect x="46" y="76" width="84" height="22" rx="11" fill="#1e293b" stroke="#64748b" stroke-opacity="0.5"/>
+  <text x="88" y="91" text-anchor="middle" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700">SESSION 1</text>
+  <text x="46" y="122" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700">Model A / Tool 1</text>
+  <text x="46" y="144" fill="#94a3b8" font-family="'SFMono-Regular', Consolas, monospace" font-size="12">Qwen · Ollama · Cursor</text>
+  <text x="46" y="174" fill="#64748b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Writes code &amp; passes checks</text>
+  <text x="46" y="194" fill="#64748b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Chat context gets full or ends</text>
+
+  <!-- Arrow 1 -->
+  <line x1="282" y1="141" x2="328" y2="141" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow3)"/>
+  <text x="305" y="129" text-anchor="middle" fill="#38bdf8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700">Records</text>
+
+  <!-- Center: Local Capsule -->
+  <rect x="336" y="52" width="288" height="178" rx="16" fill="url(#capsuleGrad)" stroke="#38bdf8" stroke-opacity="0.75" stroke-width="1.8"/>
+  <rect x="356" y="68" width="132" height="22" rx="11" fill="#082f49" stroke="#38bdf8" stroke-opacity="0.8"/>
+  <text x="422" y="83" text-anchor="middle" fill="#7dd3fc" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" font-weight="700">.vcpn/ CAPSULE</text>
+  <text x="356" y="114" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700">Private Local Memory</text>
+  <text x="356" y="138" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Project goal &amp; saved rules</text>
+  <text x="356" y="158" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Verified passing snapshots</text>
+  <rect x="356" y="178" width="248" height="32" rx="8" fill="#0b1526" stroke="#22d3ee" stroke-opacity="0.45"/>
+  <text x="480" y="198" text-anchor="middle" fill="#67e8f9" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" font-weight="600">Local Proxy (KV-safe) · Read-only MCP</text>
+
+  <!-- Arrow 2 -->
+  <line x1="632" y1="141" x2="678" y2="141" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow3)"/>
+  <text x="655" y="129" text-anchor="middle" fill="#38bdf8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700">Carries</text>
+
+  <!-- Right: Session 2 -->
+  <rect x="686" y="60" width="246" height="162" rx="14" fill="#0f2321" stroke="#34d399" stroke-opacity="0.65" stroke-width="1.5"/>
+  <rect x="704" y="76" width="84" height="22" rx="11" fill="#064e3b" stroke="#34d399" stroke-opacity="0.7"/>
+  <text x="746" y="91" text-anchor="middle" fill="#6ee7b7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700">SESSION 2</text>
+  <text x="704" y="122" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700">Model B / Tool 2</text>
+  <text x="704" y="144" fill="#a7f3d0" font-family="'SFMono-Regular', Consolas, monospace" font-size="12">Gemma · Codex · Claude</text>
+  <text x="704" y="174" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Picks up without manual recap</text>
+  <text x="704" y="194" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">• Earlier passing rules stay guarded</text>
+</svg>

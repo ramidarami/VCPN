@@ -1,157 +1,185 @@
-# VCPN · Vibe-Coding Progress Navigator
+<div align="center">
 
-**Your AI fixed one thing. Did it break something else?**
+# 🧭 VCPN · Vibe-Coding Progress Navigator
 
-VCPN watches your Python project between commits. When an edit breaks a passing test, you can restore the last passing files and check them again. A local project capsule keeps your goals, decisions and verification records available when you switch tools.
+### Tired of AI amnesia and hallucinated "fixes"?
+### **Your vibe-coding GPS just arrived.**
 
-**0.1.0a11 · Python 3.10+ · Windows launcher · CLI · Local console · Read-only MCP · Apache-2.0**
+> *You:* "Add free shipping over $50."  
+> *AI:* "Done! All good!" *(quietly makes $5 orders free too and forgets every rule from 10 minutes ago)*  
+> *VCPN:* 🚨 **"Recalculating... You just broke `test_small_order_fee`. Click to U-turn back to `2/2`."**
 
-[Quickstart](#quickstart) · [한국어 시작 안내](docs/CONSOLE_KO.md) · [Console](docs/CONSOLE.md) · [Verification](#verification) · [Historical results](#historical-results)
+`0.1.0a11` · `Python 3.10–3.12` · `Windows 1-Click Launcher` · `CLI` · `Local Console` · `Read-only MCP` · `Apache-2.0`
 
-| Shipping example · 2/2 → 1/2 | Restore and recheck · 2/2 |
+[🚀 Try in 1 Minute](#-quickstart-no-gpu-no-api-key) · [🧭 How the GPS Works](#-how-the-gps-works) · [🔁 Swap Models Without Recap](#-different-models-one-destination) · [📊 Honest Numbers (0/12 Included)](#-honest-numbers--no-hype) · [🇰🇷 한국어](#-한국어-바이브코딩-네비게이션)
+
+</div>
+
+---
+
+## 🧭 How the GPS Works
+
+VCPN is a **local GPS + dashcam** sitting beside your Python project between Git commits. It won't drive the car for you — it just stops your AI from silently driving off a cliff.
+
+![VCPN Vibe-Coding GPS: 1. Drop Pin, 2. AI Detour, 3. Recalculating, 4. 1-Click U-Turn](docs/diagram-loop.svg)
+
+| 🚨 Busted (`2/2 → 1/2`) | 🟢 U-Turn Complete (`2/2`) |
 |---|---|
-| ![One previously passing shipping test fails. The console offers to restore the last passing files.](docs/regression.png) | ![After restoring the files and running both tests again, both pass and no previous pass is lost.](docs/verified.png) |
-| Free shipping accidentally applies to small orders. | The small-order fee is back. The large order still ships free. |
+| ![Regression caught in English console](docs/regression.png) | ![Restored and rechecked in English console](docs/verified.png) |
+| AI broke the small-order fee rule. VCPN caught it on save. | One click restored the passing file and re-verified both checks. |
 
-*Captured in the English console during a real offline run of the Shipping example. Local paths are hidden. No AI connection is needed.*
+*Real English console captures from an offline run of the Shipping example (local paths hidden, zero AI needed).*
 
-### Different Models. One Destination.
+---
 
-- **Protect.** Run trusted tests on save and see when a previously passing check fails.
-- **Navigate.** Record the rules an edit must preserve. For a planned change, `vcpn next` shows the next task, its constraints and checks.
-- **Continue.** Open the project in a new session and pick up from the recorded decisions and verified progress.
+## 🎯 Why Vibe-Coders Use It
 
-**Using a local model?** The optional proxy supports compatible Ollama, Basalt and OpenAI-style local endpoints. For supported chat requests it can insert a project note just before the latest user message, leaving the earlier prompt prefix intact. Actual cache reuse depends on the engine. [Connection guide](docs/CONSOLE.md)
-
-### Where VCPN fits
-
-| Manual Git commits | A single agent’s checkpoints | VCPN |
+| 🛑 Stop Silent Regressions (`Protect`) | 🧭 Cure AI Amnesia (`Navigate`) | 🔁 Swap Drivers Mid-Trip (`Continue`) |
 |---|---|---|
-| You decide when to commit. | The agent defines when to capture a checkpoint. | A full check pass creates a restore point for watched files. |
-| Run tests separately or add automation. | Test integration depends on the tool. | Optional checks on save identify previously passing tests that now fail. |
-| Choose a revision and restore files. | Recovery follows the agent’s recorded scope. | Inspect the loss, restore covered files and recheck. |
-| Share history and project notes. | Available context depends on the agent. | Carry project decisions and check records across sessions. |
+| Every full test pass drops a **GPS pin**. If an AI edit breaks an old check, VCPN flags it and rolls back clean. | Pin project goals & rules outside the chat (`vcpn remember`) so AI stops "forgetting" what not to touch. | Context full? Switching from Qwen to Gemma, or Cursor to Codex? Hand over the `.vcpn/` capsule — **no 2-page recap**. |
 
-Keep using Git for history and backups. VCPN is useful between commits, especially when several tools edit the same working copy.
+### "Wait — don't I already have Git and agent checkpoints?"
 
-## Quickstart
+| | Manual Git | Single-Agent Checkpoints | **VCPN (GPS + Dashcam)** |
+|---|---|---|---|
+| **When it saves** | When you remember to commit | Whenever that one agent feels like it | **Every time all tests pass** |
+| **Catches broken old rules?** | Only if you remember to run tests | Depends on the tool | **Optional auto-check on save** |
+| **Undo a bad AI detour** | Find commit & checkout | Trapped inside one editor | **Inspect lost pass → 1-click U-turn → recheck** |
+| **Memory across tools** | Commit logs & scattered notes | Gone when you switch tools | **Local `.vcpn/` capsule across models & editors** |
 
-**Windows** · Download the latest Windows ZIP from **GitHub Releases**. Under **Assets**, choose `VCPN-0.1.0a11-Windows.zip`. The launcher needs Python 3.10+ with Tk and pip.
+*Keep Git for history and backups. Use VCPN for the chaotic edits **between** commits — especially when two or more AI tools touch the same folder.*
 
-> Only allow local checks on projects and future edits you trust. They run with your account permissions.
+---
 
-1. Extract the entire ZIP to a new personal folder. Double-click **Start VCPN.cmd** and select **Try a new example**. The launcher installs the bundled wheel offline in its own environment.
-2. Open the new Shipping example, record a goal and skip tool connections for now. Approve the example checks, turn on automatic checks and run them once. Confirm **2/2**.
-3. In the **example copy only**, change `else 5` to `else 0` in `shop.py` and save. Look for **1/2** and one lost pass.
-4. Select **Restore passing files**, confirm, then select **Recheck**. Both tests should pass again.
+## 🚀 Quickstart (No GPU, No API Key)
 
-To try your own code, select **Choose my project folder**. For a project with its own dependencies, install the wheel in that environment. [Console setup and removal](docs/CONSOLE.md)
+![Classic AI amnesia example in shop.py](docs/diagram-shipping-diff.svg)
 
-**No tests yet?** Start with one behavior you need to keep. Ask your coding assistant for a small test you can review.
+### 🪟 Windows (Double-Click & Drive)
+1. Download **`VCPN-0.1.0a11-Windows.zip`** from **GitHub Releases → Assets** *(needs Python 3.10+ with Tk & pip)*.
+2. Extract to a new personal folder → double-click **`Start VCPN.cmd`** → pick **Try a new example**.
+3. Open **Shipping**, approve the example checks, turn on **Auto-check**, and run once (**`2/2`**).
+4. Break it on purpose: in `shop.py`, change `else 5` → `else 0` and save → watch **`2/2 → 1/2`**.
+5. Click **Restore passing files** → **Recheck** → back to **`2/2`**.
 
-> Write one or two Python `unittest` tests for a rule I want to keep. Ask me for the rule and an example if either is missing. Leave the application and existing tests unchanged. Show me the proposed test file and explain what would make each test fail. Wait for my review before running anything.
+> ⚠️ Only allow local checks on projects and future edits you trust — tests execute with your account permissions.
 
-Check the examples and expected results yourself. Establish a passing baseline on trusted code before the next edit. VCPN can only detect regressions covered by your checks.
-
-**Command line** · Download the wheel from the same release. In a clean Python environment, run the scripted offline walkthrough.
+### 💻 CLI / macOS & Linux
 
 ```sh
+# Offline wheel (from GitHub Releases)
 python -m pip install --no-index --no-deps vcpn-0.1.0a11-py3-none-any.whl
 vcpn demo
 ```
 
-**macOS and Linux · from source** · In a trusted checkout, open the directory containing `pyproject.toml` and use Python 3.10 or newer. This is a suggested installation path. Release testing was on Windows.
-
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
+# macOS / Linux from source (suggested path; release testing was on Windows)
+python3 -m venv .venv && . .venv/bin/activate
 python -m pip install .
 vcpn demo
 ```
 
-The [walkthrough](vcpn/walkthrough.py) uses real tests and scripted edits in a temporary example. It blocks a broken change before applying it, then rechecks the work in a new process. Neither example needs a model, GPU or API key.
+<details>
+<summary><b>💡 "I'm vibe-coding — I don't even have tests yet!"</b> (Click for a 1-copy starter prompt)</summary>
 
-## Work in your editor
+Tell your AI to write 1–2 tiny guardrails before it starts improvising:
 
-From the root of your project, open the [setup window](docs/CONSOLE.md).
+> Write one or two Python `unittest` tests for a rule I want to keep. Ask me for the rule and an example if either is missing. Leave the application and existing tests unchanged. Show me the proposed test file and explain what would make each test fail. Wait for my review before running anything.
+
+</details>
+
+---
+
+## 🔁 Different Models. One Destination.
+
+![Multi-model and multi-session handoff via local .vcpn capsule](docs/diagram-handoff.svg)
+
+- **Local LLM Proxy (Ollama / Basalt / OpenAI-compatible):** Inserts your project note right before the latest user message, keeping the earlier prompt prefix intact *(actual KV-cache reuse depends on the engine)*.
+- **Ask AI in Console:** Ask a connected local model directly with optional goal sharing (starts off; replies never edit your files).
+- **Read-only MCP:** Share verified progress with Codex, Claude Code, OpenCode, or Cursor project configs. [Connection & MCP guide](docs/CONSOLE.md)
+
+<details>
+<summary><b>🧰 Full CLI & Capsule Commands</b> (<code>vcpn setup</code>, <code>start</code>, <code>next</code>, <code>remember</code>, <code>review</code>, <code>board</code>)</summary>
 
 ```sh
-vcpn setup --background
-```
-
-- **Choose your checks.** Use `unittest` or install `pytest` in the same environment. Run a baseline before editing. Automatic checks are optional.
-- **Ask AI.** Choose a local service, review the connection and ask a question in the console. You can share the project goal without copying a relay address or key. Sharing starts off. Each request sends one question. Replies do not edit your files.
-- **Connect a coding app.** Use [read-only MCP](docs/MCP.md) to share progress with a supported host. A separate chat app can use the [local proxy](docs/CONSOLE.md) if it supports changing its endpoint.
-
-Run `vcpn console` to reopen the controls or `vcpn stop` to stop the service.
-
-## Plan and review a change
-
-From the root of a trusted Python project with `unittest` checks, preview a change using your own function names. For example, in [Mini Shop](examples/mini_shop/plan.json) run
-
-```sh
+vcpn setup --background     # Open local console & watcher
+vcpn console                # Reopen console
+vcpn stop                   # Stop background service
 vcpn start "Fix discount and shipping"
 ```
 
-Inspect the proposed functions and test names. Repeat the command with the printed `--accept --revision HASH` suffix to save the plan. Keep `.vcpn/` private. Add it to your project's ignore list before committing.
-
-| When you need to… | Run this from the project root |
+| Goal | Command |
 |---|---|
-| See the next task, constraints and checks | `vcpn next` |
-| Remember a decision across sessions | `vcpn remember pricing "Apply discounts before shipping"` |
-| Give your editor a separate function to change | `vcpn next --draft ../edit.py` |
-| See the exact diff and reject out-of-scope changes | `vcpn review ../edit.py` |
-| Follow verified steps and blocked work in a browser | `vcpn board` |
-| Let an existing host read progress over stdio | [Configure the MCP tools](docs/MCP.md) |
+| See next task, constraints & checks | `vcpn next` |
+| Pin a rule across sessions | `vcpn remember pricing "Apply discounts before shipping"` |
+| Edit a function in a separate draft | `vcpn next --draft ../edit.py` |
+| Review diff & block out-of-scope edits | `vcpn review ../edit.py` |
+| Open EN/KO project board | `vcpn board` |
+| Connect read-only MCP over stdio | [MCP setup](docs/MCP.md) |
 
-The project board shows which steps are verified and what is still blocked. You can switch between English and Korean.
+Keep `.vcpn/` private and add it to `.gitignore`.
 
-## Verification
+</details>
 
-**0.1.0a11 · Windows.** These checks cover installation, behavior and compatibility. The original a11 trial used the same runtime code as this documentation and packaging update.
+---
+
+## 📊 Honest Numbers — No Hype
+
+Does VCPN magically turn a small model into a 10x architect? **No.** In an older build (`0.1.0a6.dev19`), both vanilla and VCPN scored **`0/12`** on a 3D game, and guardrails can spend extra tokens. We publish the wins **and** the wipeouts so you know exactly what you're installing.
+
+**`0.1.0a11` (Windows freeze):** `577/577` tests passed on Python `3.10.11`, `3.11.17` & `3.12.10` (source & wheel) · `394/394` saved request replays matched · `1` live local request verified (`Basalt-Ada`, `RTX 4070`, `Qwen4-35B-A3B Q4`, `72` in / `1,266` out tokens).
+
+<details>
+<summary><b>✅ Expand 0.1.0a11 Verification Details</b></summary>
 
 | Check | Observation |
 |---|---|
-| Python 3.10.11, 3.11.17 and 3.12.10 | 577/577 tests passed on each version, from source and from the installed wheel. |
-| Saved requests | 394/394 replay records matched the reference on source and wheel. This checks consistency without new generations. |
-| Windows launcher | Offline install, separate example copies, managed removal and reinstall passed. The example files survived removal. |
-| English console screenshots | An intentional edit took the shipping checks from 2/2 to 1/2. Restore returned the source byte for byte. A fresh run passed 2/2. No model was invoked. |
-| One live local request in the original a11 trial | Basalt-Ada with Qwen4-35B-A3B Q4 on an RTX 4070. The reply mentioned the small-order fee rule from the project goal, absent from the question. The console counted 72 input and 1,266 output tokens. |
-| Browser flow | Four automated checks with a simulated local service, covering source and installed builds at 500 and 1,114 pixels. Narrower layouts remain unverified. |
+| Python `3.10.11`, `3.11.17`, `3.12.10` | `577/577` passed on each version (source & installed wheel). |
+| Saved requests | `394/394` replay records matched reference (consistency check, no new generations). |
+| Windows launcher | Offline install, isolated example copies, managed uninstall & reinstall passed. |
+| English console screenshots | `2/2 → 1/2` → byte-for-byte restore → `2/2` recheck (no model invoked). |
+| Live local request (original a11 trial) | `Basalt-Ada` + `Qwen4-35B-A3B Q4` (`RTX 4070`): reply preserved the small-order fee rule from the saved goal (`72` in / `1,266` out tokens). Only the Basalt route received a real model call. |
+| Browser flow | `4/4` automated checks (simulated service) at `500px` & `1,114px`; narrower layouts unverified. |
 
-The live trial used the console’s authenticated controls for goal storage and restore. Browser automation checked the buttons separately. Only the Basalt route received a real model request. This trial did not change existing coding-app settings or measure gains in coding accuracy.
+</details>
 
-## Historical results
+<details>
+<summary><b>📉 Historical Benchmarks — Wins & Wipeouts</b> (prior builds, NOT <code>0.1.0a11</code>)</summary>
 
-The following **historical builds** used different workloads. The numbers do not measure alpha 11. See the [methods and run data](benchmarks/README.md) for controls, timing and sample limits.
+See [benchmarks/README.md](benchmarks/README.md) for full controls, timing, and sample limits.
 
-| Build and scope | Observation | Limitation |
+| Build & scope | Observation | Limitation |
 |---|---|---|
-| 0.1.0a4 · Mini Shop · 8K | Qwen2.5-Coder 7B → Gemma 4 26B in a new process. Zero manual recap characters, earlier code preserved, 4/4 independent checks. | One two-step project. |
-| 0.1.0a3.dev1 · TicketDesk · Q4 · 8K | Original → + VCPN completed 9 → 15 of 15 steps. Independent checks rose from 35 → 59 of 60. | One project and seed. Total tokens increased. |
-| 0.1.0a6.dev19 · Math100 · Q3 · 32K | Original → + VCPN scored 30.8% → 51.2% (+20.4 percentage points). Mean paired time per solved problem fell 34.1%. | Three runs of the same 100 problems. Total work time and tokens increased. |
-| 0.1.0a6.dev19 · Cargo Relay 3D · 32K | **0/12 game completions** across both arms. Q4 dropped from 106 to 104 of 120 independent checks (−1.67 points). | Only one run reached a playable loop. |
-| 0.1.0a6.dev22 · selected movement repairs | Against dev19, movement was accepted in 4/5 cases versus 1/5. The retained code gained 12 checks and lost none. | Five selected failures, four distinct starting points. Neither build completed delivery. |
-| 0.1.0a6.dev25 · Yeoul Island · Q4 · 32K | Both finished at 19/21 development checks. Original used 16,921 tokens and + VCPN used 20,987. | Two earlier regressions remained in both results. |
+| `0.1.0a4` · Mini Shop · 8K | Qwen2.5-Coder 7B → Gemma 4 26B in a new process; **`0` manual recap chars**; `4/4` independent checks. | One two-step project. |
+| `0.1.0a3.dev1` · TicketDesk · Q4 · 8K | Steps `9 → 15/15`; independent checks `35 → 59/60`. | One project & seed; total tokens increased. |
+| `0.1.0a6.dev19` · Math100 · Q3 · 32K | Score `30.8% → 51.2%` (`+20.4` pp); mean paired time per solved problem `-34.1%`. | 3 runs of same 100 problems; total work time & tokens increased. |
+| `0.1.0a6.dev19` · Cargo Relay 3D · 32K | **0/12 game completions** across both arms; Q4 checks `106 → 104/120` (`−1.67`). | Only one run reached a playable loop. |
+| `0.1.0a6.dev22` · movement repairs | Accepted in `4/5` vs `1/5` (`dev19`); `+12` checks, `0` lost. | 5 selected failures; neither completed delivery. |
+| `0.1.0a6.dev25` · Yeoul Island · Q4 · 32K | Both `19/21` dev checks; tokens `16,921 → 20,987` with VCPN. | 2 earlier regressions remained in both arms. |
 
-## Safety & Scope
+</details>
 
-- **Checks and recovery.** The watcher detects changes after a save. Existing tests define what it can catch. Local approval persists for this project and environment. Automatic checks can run future edits before you inspect them. Keep a backup, review changes before restoring and use [isolation](docs/ISOLATION.md) for untrusted code. A restore can overwrite edits within snapshot scope.
-- **Planning.** Capsule planning uses existing importable functions and `unittest` checks. Use an explicit plan for dependencies beyond simple direct calls. Preview and review do not execute drafts. The experimental [apply workflow](docs/USER_GUIDE_EN.md) requires Hyper-V and a reviewed revision hash. It rechecks prior steps and runs full discovery at the end. Direct edits bypass this gate.
-- **Connections.** Approve only local engines you trust. The proxy sees only requests you route through it. Some services require their own credentials. Third-party chat apps may need manual configuration. For Codex, use Python 3.11+ or install the optional TOML reader on 3.10. The base wheel has no required third-party runtime packages. Building from source may download build tools.
-- **Privacy and removal.** Keep the console URL, keys, snapshots and `.vcpn/` private. Closing the window may leave the service running. Use `vcpn disconnect` for one project. For this account’s managed a11 connections, use **Uninstall VCPN** in the launcher or `vcpn uninstall` before removing the installation. Plain pip removal skips cleanup. Restore manually entered app addresses yourself. Projects, history, snapshots and the launcher's Python environment remain.
-- **Limits.** VCPN does not guarantee automatic project design, integration with every editor, or recovery of accuracy lost to quantization.
+<details>
+<summary><b>🔒 Safety, Scope & Clean Uninstall</b></summary>
 
-[Install and use](docs/USER_GUIDE_EN.md) · [Hyper-V and Basalt](docs/ISOLATION.md) · [Operating boundaries](docs/SECURITY.md) · [Changes](CHANGELOG.md)
+- **Execution trust:** Local checks run with your account permissions (including future edits if auto-check is enabled). Keep backups and use [isolation](docs/ISOLATION.md) for untrusted code.
+- **Scope:** Watcher checks saved files; behavior without tests can still break. Restore can overwrite later edits within snapshot scope. VCPN does not guarantee automatic project design, universal editor integration, or recovery of quantization accuracy loss.
+- **Dependencies:** Base wheel has `0` required third-party runtime packages. For Codex on Python 3.10, install the optional TOML reader (Python `3.11+` recommended).
+- **Clean removal:** Use **Uninstall VCPN** in the launcher or `vcpn uninstall` to disconnect managed a11 links before removing the package (`pip uninstall` skips cleanup). Projects, snapshots, and the launcher's Python environment remain on disk. Restore manually entered app addresses yourself.
 
-## 한국어 요약
+[Install & Use](docs/USER_GUIDE_EN.md) · [Hyper-V & Basalt](docs/ISOLATION.md) · [Operating Boundaries](docs/SECURITY.md) · [Changelog](CHANGELOG.md)
 
-AI가 수정한 코드 때문에 이전에 통과한 검사가 깨지면 VCPN이 알려줍니다. 마지막으로 검사를 통과한 파일을 복구하고 다시 확인할 수 있습니다. 프로젝트 목표와 결정, 검증 기록은 세션을 바꿔도 캡슐에 남습니다.
+</details>
 
-Windows에서는 GitHub의 **Releases → Assets**에서 `VCPN-0.1.0a11-Windows.zip`을 받아 새 폴더에 풀고 **Start VCPN.cmd → 새 예제로 체험하기**를 선택하세요. 도구 연결을 건너뛰고 배송비 검사부터 시작할 수 있습니다. 로컬 검사는 이후 변경도 신뢰할 수 있을 때만 허용하세요.
+---
 
-테스트가 없다면 코딩 도우미에게 “기존 규칙 하나를 지키는 `unittest` 검사 1~2개를 제안해 줘. 앱과 기존 검사는 수정하지 말고 실행 전에 내가 확인할 수 있게 보여줘”라고 요청하세요. 예상 결과가 맞는지 직접 확인하고 안전한 코드에서 첫 통과 기록을 만드세요.
+## 🇰🇷 한국어 · 바이브코딩 네비게이션
 
-[한국어 콘솔 안내](docs/CONSOLE_KO.md) · [설치와 사용법](docs/USER_GUIDE_KO.md) · [캡슐 진행 화면](docs/board-ko.png)
+**바이브코딩하다 AI 치매와 환각에 시달렸다면, 여기로 오세요.**  
+AI가 "다 고쳤습니다!" 해놓고 멀쩡하던 기존 기능을 조용히 부수거나, 새 세션 열자마자 어제 규칙을 싹 잊어버릴 때 — VCPN은 커밋 사이를 지켜보는 **로컬 GPS + 블랙박스**입니다.
 
-[Apache-2.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+- **경로 이탈 감지 & 원클릭 유턴:** 통과하던 테스트가 깨지면(`2/2 → 1/2`) 저장 순간 잡아내고 클릭 한 번으로 정상 파일(`2/2`)로 되돌립니다.
+- **운전자 교체(모델·세션 인계):** 컨텍스트가 꽉 차서 새 세션이나 다른 모델로 갈아타도 `.vcpn/` 캡슐이 목표·규칙·통과 기록을 이어줍니다.
+- **Windows 1분 체험:** **Releases → Assets**에서 `VCPN-0.1.0a11-Windows.zip`을 받아 새 폴더에 풀고 **`Start VCPN.cmd` → 새 예제로 체험하기**를 눌러보세요.
+
+[한국어 콘솔 안내](docs/CONSOLE_KO.md) · [설치와 사용법](docs/USER_GUIDE_KO.md) · [캡슐 진행 화면](docs/board-ko.png) · [Apache-2.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
