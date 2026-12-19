@@ -60,7 +60,7 @@ Use `--framework pytest` for pytest. Start in warning mode. Optional automatic r
 
 Supported generation routes are `/v1/chat/completions`, `/v1/responses`, `/api/chat` and `/api/generate`. The engine must handle the chosen route. A browser app needs a local backend that sends requests on its behalf. Cross-origin browser requests are blocked.
 
-With injection off the original request body passes through unchanged. With injection enabled, **minimal** adds the goal and available constraints, **standard** adds decisions and the current task, and **strict** adds available failure information. The relay inserts a user-role note before the last user message and leaves the earlier prefix intact. Disable injection if the template rejects consecutive user messages. For a plain input string it prepends the note to that input. Raw generation templates may skip injection. Cache reuse depends on the engine.
+New workspace connections default to **Automatic** after local engine approval. It uses the latest user text, project file names and Python symbols to decide when to share. Unrelated and ambiguous requests pass through byte for byte without inspecting saved diagnostics. Use **Always share** or **Never share** to override. Existing settings retain their former on or off choice. With injection enabled, **minimal** adds the goal and available constraints, **standard** adds decisions and the current task, and **strict** adds available failure information. The relay inserts a user-role note before the last user message and leaves the earlier prefix intact. Disable injection if the template rejects consecutive user messages. For a plain input string it prepends the note to that input. Raw generation templates may skip injection. Cache reuse depends on the engine.
 
 The console counts reported usage and fenced code blocks. Missing token counts remain unknown. A code block does not mean a file changed. The proxy supports JSON chat requests, SSE and Ollama NDJSON. Requests above 64 MiB are rejected. Frames above 2 MiB pass through without usage inspection.
 
@@ -78,3 +78,12 @@ On Windows, run `python -m vcpn uninstall` in the same virtual environment for s
 - `vcpn uninstall` asks for confirmation, disconnects registered projects and then removes the package from the active environment. **Plain pip uninstall skips connection cleanup.** If you already used pip, reinstall the same wheel under the same account and use the VCPN command.
 - Later unrelated settings stay in place. A conflicting change to a managed entry can stop removal. Keep the private backups and inspect the entry before retrying. Restore any manually configured endpoint or MCP entry yourself.
 - Projects, capsules, goals, snapshots and optional dependencies remain. Keep the private workspace store outside version control. If you use `VCPN_HOME`, keep it unchanged through cleanup.
+### Saved Python diagnostics in local chat
+
+Approve the current reference in the Structure panel. Connect an operator-controlled
+local engine, turn on project context, and opt in to sharing saved Python diagnostics.
+The next chat request compares the live saved files to that reference and can include
+a scoped suggestion. The console chat sends one question at a time. It never saves
+responses into project files. External chat clients must support a custom authenticated
+API endpoint for the relay. The permission expires when the connection is closed.
+

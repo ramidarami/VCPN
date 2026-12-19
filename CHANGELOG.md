@@ -1,5 +1,17 @@
 # Changes
 
+## 0.1.0a13.dev12 · Hook and structural diagnostics fixes
+
+- Claude Code launches hooks with executable and argument fields. Install and removal preserve user handlers inside the same matcher group.
+- JS/TS checks use the bundled Babel parser with Node.js. They report syntax errors and compare arrow signatures, exports and generic constraints. Quoted and sensitive defaults stay out of feedback.
+- This candidate uses a separate local user store. Python and the offline demo do not require Node.js.
+
+## 0.1.0a13.dev11 · Multi-host adapters & JS/TS structural guard
+
+- **Multi-host plugin CLI:** Added `--host claude-code` (4 hooks with atomic `settings.json` merge/remove preserving existing user hooks and settings, plus `Stop` hook support without `turn_id`) and `--host mcp` bundle export alongside the existing `--host codex` 5-hook adapter.
+- **Zero-dependency JS/TS structural analyzer (`vcpn/js_structural.py`):** Added state-machine lexical and structural contract verification for `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, and `.tsx` files (syntax errors, functions/arrows/class methods, signatures, stub regressions, removed declarations, forbidden imports, required/forbidden calls, `approved_parameters` feedback, and auto-relevance symbol indexing).
+- **Carries forward `dev9` precision & auto-relevance fixes:** Safe default value visibility, call-site expression diffs, approved-vs-current behavior comparison without reverting intentional edits, and deterministic local-proxy auto-relevance gating (project prompts injected; unrelated prompts pass through byte-identically).
+
 ## 0.1.0a11 · Guided setup
 
 - Windows launcher with offline installation, folder selection, a fresh shipping example and uninstall.

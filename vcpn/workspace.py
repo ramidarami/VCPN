@@ -12,7 +12,7 @@ from . import core
 
 
 def home():
-    base = Path(os.environ.get('VCPN_HOME', Path.home() / '.vcpn-user-a11'))
+    base = Path(os.environ.get('VCPN_HOME', Path.home() / '.vcpn-user-a13-dev12'))
     if not base.is_absolute() or base.resolve() != base:
         raise ValueError('Choose an absolute, non-linked private VCPN_HOME.')
     return base / 'projects'
@@ -64,9 +64,9 @@ def open_store(root, *, create=False):
 
 
 @contextmanager
-def exclusive(folder):
+def exclusive(folder, *, agent_only=False):
     """One console or configuration writer per project. OS releases on exit."""
-    with private(folder / 'service.lock').open('a+b') as fh:
+    with private(folder / ('agent.lock' if agent_only else 'service.lock')).open('a+b') as fh:
         if os.name == 'nt':
             import msvcrt
             if not fh.tell():
@@ -99,7 +99,7 @@ def settings(root, folder, *, create=False):
     if config is None and create:
         config = dict(root=str(root), directory=binding(root), goal='', decisions='', framework='unittest',
                       mode='off', automatic=False, auto_rollback=False, strength='standard',
-                      upstream='', inject=False, trusted_python=None, port=0, key=secrets.token_urlsafe(32))
+                      upstream='', inject=False, context_mode='auto', trusted_python=None, port=0, key=secrets.token_urlsafe(32))
         save(path, config)
     if (not config or Path(config['root']) != root or config['directory'] != binding(root)
             or folder != open_store(root)):

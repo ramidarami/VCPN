@@ -1,6 +1,7 @@
 """One approved developer workspace per running service. No browser can change roots."""
 from collections import deque
 import json
+import re
 import threading
 import time
 
@@ -75,6 +76,7 @@ class Service:
         self.relay = None
         self.engines = []
         self.confirmed = False
+        self.share_diagnostics = False
         self.running = False
         self.seen = {}
         self.clients = self.connections.scan()
@@ -95,9 +97,37 @@ class Service:
             raise ValueError('Confirm the upstream for this session.')
         return self.config.copy()
 
+    def relevant(self, prompt):
+        self._ensure()
+        return bool(prompt and (self.guard.chat_mentions(prompt) or re.search(
+            r'\b(?:this|our|current|bound)\s+(?:project|workspace|repository|repo|codebase|code|design|implementation)\b|'
+            r'\bproject\s+(?:goal|context|constraints|architecture|tracking label)\b|'
+            r'(?:이|현재|우리)\s*(?:프로젝트|작업공간|저장소|코드)|프로젝트\s*(?:목표|문맥|맥락|제약|설계)|'
+            r'저장\s*(?:후\s*)?(?:진단|오류)|\bsaved\s+(?:source\s+)?(?:feedback|diagnostics)\b',
+            prompt,re.I)))
+
     def context(self, strength):
         self._ensure()
-        return ws.public_memory(self.config, ws.capsule(self.root), self.guard.status(), strength)
+        note=ws.public_memory(self.config, ws.capsule(self.root), self.guard.status(), strength)
+        if not self.share_diagnostics:
+            return note
+        from . import agent,core
+        try:
+            report=self.guard.chat_diagnostics()
+        except Exception:
+            self.emit('relay_diagnostics', outcome='unavailable')
+            return note
+        if not report.get('baseline'):
+            return note
+        issues=report.get('issues',[])
+        content=json.loads(note) if note else {}
+        if issues:
+            content['saved_source_feedback']=agent._edit_feedback(report)
+        else:
+            content['saved_source_feedback']=dict(revision=report['revision'],state=report['state'],
+                                                  scope='Approved Python comparison only')
+        self.emit('relay_diagnostics',revision=report['revision'], outcome=report['state'], findings=len(issues))
+        return core.canon(content)
 
     def _configure(self, cfg):
         self.guard.configure(**{k:cfg[k] for k in ('mode','framework','automatic','auto_rollback')})
@@ -105,7 +135,7 @@ class Service:
     def _start_proxy(self, cfg):
         from .relay import Relay
         if self.relay is None:
-            server = Relay(cfg['port'],cfg['key'],self._options,self.context,self.emit)
+            server = Relay(cfg['port'],cfg['key'],self._options,self.context,self.emit,relevant=self.relevant)
             try:
                 server.start()
             except OSError as e:
@@ -125,6 +155,7 @@ class Service:
         with self.lock:
             self.running = False
             self.confirmed = False
+            self.share_diagnostics = False
             self.devices.close()
             if self.relay:
                 self.relay.stop()
@@ -152,6 +183,9 @@ class Service:
                     raise ValueError('Wait for the current generation to finish.')
                 if origin != cfg['upstream']:
                     cfg['inject'] = False
+                    if cfg.get('context_mode')=='on':
+                        cfg['context_mode']='off'
+                self.share_diagnostics = cfg.get('context_mode')=='auto'
                 cfg['upstream'] = origin
                 self._start_proxy(cfg)
                 if origin == 'http://127.0.0.1:' + str(cfg['port']):
@@ -163,10 +197,11 @@ class Service:
             elif op == 'disable':
                 self.devices.close()
                 self.confirmed = False
+                self.share_diagnostics = False
                 if self.relay:
                     self.relay.stop()
                     self.relay = None
-                self._write(dict(cfg, inject=False))
+                self._write(dict(cfg, inject=False, context_mode='off'))
             elif op == 'key':
                 if self.devices.primary:
                     return {'key':self.devices.sessions[self.devices.primary]['key']}
@@ -176,9 +211,25 @@ class Service:
             elif op == 'context':
                 if data['strength'] not in ('minimal','standard','strict'):
                     raise ValueError('Unknown context strength.')
-                if _bool(data['inject']) and not (self.confirmed or self.devices.primary):
+                mode=data.get('mode')
+                if mode is None:
+                    mode='on' if _bool(data['inject']) else 'off'
+                if mode not in ('auto','on','off'):
+                    raise ValueError('Unknown context mode.')
+                if mode!='off' and not (self.confirmed or self.devices.primary):
                     raise ValueError('Confirm your upstream first.')
-                self._write(dict(cfg, strength=data['strength'], inject=data['inject']))
+                self._write(dict(cfg,strength=data['strength'],inject=mode=='on',context_mode=mode))
+                if mode=='off' or (mode=='on' and cfg.get('context_mode')=='auto'):
+                    self.share_diagnostics=False
+                elif mode=='auto' and cfg.get('context_mode')!='auto':
+                    self.share_diagnostics=True
+            elif op == 'chat_diagnostics':
+                enabled=_bool(data['enabled'])
+                if enabled and (data.get('consent') is not True or not (cfg['inject'] or cfg.get('context_mode')=='auto') or
+                                not (self.confirmed or self.devices.primary) or
+                                not self.guard.chat_diagnostics().get('baseline')):
+                    raise ValueError('Enable context sharing and approve the current Python reference first.')
+                self.share_diagnostics=enabled
             elif op == 'watch':
                 mode, framework = data['mode'], data['framework']
                 auto, restore = _bool(data['automatic']), _bool(data['auto_rollback'])
@@ -205,6 +256,8 @@ class Service:
                     raise
             elif op == 'check':
                 self.guard.check()
+            elif op in ('structure_accept', 'structure_disable', 'structure_restore'):
+                self.guard.structure_action(op, data)
             elif op == 'rollback':
                 if not data.get('revision') or data.get('consent') is not True:
                     raise ValueError('Review the revision before restoring.')
@@ -240,6 +293,8 @@ class Service:
             self._ensure()
             self.clients = self.connections.scan()
             cfg = {k:v for k,v in self.config.items() if k not in ('key','directory','trusted_python')}
+            cfg.setdefault('context_mode','on' if cfg['inject'] else 'off')
+            cfg['chat_diagnostics']=self.share_diagnostics
             attached = []
             for client in self.clients:
                 k = client['id']
@@ -263,5 +318,6 @@ class Service:
             return dict(name=self.root.name, config=cfg, id=self.folder.name, probe=self.engines,
                         engines_confirmed=self.confirmed or bool(current), proxy=proxy.port if proxy else None,
                         guard=self.guard.status(), discovery=self.discovery, activity=self.activity.read(),
+                        structure=self.guard.structure_status(),
                         clients=attached, profiles=profiles, engine_count=len(self.devices.sessions),
                         capsule=ws.capsule(self.root))

@@ -105,6 +105,37 @@ class Project(unittest.TestCase):
         self.assertFalse(self.service.status()['engines_confirmed'])
         self.assertEqual(self.service.status()['activity']['requests'],0)
 
+    def test_chat_diagnostic_opt_in_uses_saved_source_and_disconnect_clears_it(self):
+        from vcpn import core
+        source=self.root/'example.py'
+        good=b'def split(amount, width):\n    return (amount + width // 2) // width\n'
+        source.write_bytes(good)
+        s=self.service
+        s.start()
+        s.action('memory',dict(goal='Preserve the approved allocation rule',decisions=''))
+        s.action('engine',dict(upstream='http://127.0.0.1:8020',trust=True))
+        s.action('context',dict(inject=True,strength='standard'))
+        with self.assertRaises(ValueError):
+            s.action('chat_diagnostics',dict(enabled=True,consent=True))
+        with s.guard._lock:
+            reference=s.guard._reference
+            before=s.guard._store.scan()
+            reference.enable(before,core.revision(before),dict(lock=True,scope='',imports='',calls=''))
+        with self.assertRaises(ValueError):
+            s.action('chat_diagnostics',dict(enabled=True))
+        changed=good.replace(b'(amount + width // 2)',b'amount')
+        source.write_bytes(changed)
+        self.assertNotIn('feedback',s.context('standard'))
+        s.action('chat_diagnostics',dict(enabled=True,consent=True))
+        current=json.loads(s.context('standard'))['saved_source_feedback']
+        self.assertIn('return_comparison',current)
+        self.assertNotIn('verified_return_restore',current)
+        self.assertEqual(source.read_bytes(),changed)
+        source.write_bytes(good)
+        self.assertEqual(json.loads(s.context('standard'))['saved_source_feedback']['state'],'intact')
+        s.action('disable',{})
+        self.assertNotIn('feedback',s.context('standard'))
+
     def test_cli_cancel_before_disconnecting(self):
         with patch.object(launcher, '_installed',return_value=str(Path(launcher.__file__).resolve())), \
                 patch('importlib.metadata.distribution') as package, \

@@ -8,7 +8,7 @@ import socket
 import threading
 import time
 
-from .relay_frames import Observer, decode, insert
+from .relay_frames import Observer, decode, insert, latest_user
 
 
 _GET = {'/v1/models', '/api/tags', '/api/ps', '/api/version'}
@@ -29,7 +29,7 @@ def upstream_port(origin):
 
 
 class Relay:
-    def __init__(self, port, key, settings, context, emit):
+    def __init__(self, port, key, settings, context, emit, *, relevant=None):
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError('Invalid relay port')
         if not isinstance(key, str) or not re.fullmatch(r'[A-Za-z0-9._~+/=-]+', key):
@@ -38,6 +38,7 @@ class Relay:
         self.key = key.encode('ascii')
         self.settings, self.context, self.emit = settings, context, emit
         self._server = None
+        self.relevant = relevant
 
     def notify(self, kind, **fields):
         try:
@@ -195,12 +196,15 @@ class _Handler(BaseHTTPRequestHandler):
             request_id = secrets.token_hex(8)
             injected = None
             skip = None
-            if options.get('inject') is True:
-                try:
+            mode = options.get('context_mode','on' if options.get('inject') is True else 'off')
+            try:
+                if mode=='auto' and not (relay.relevant and relay.relevant(latest_user(packet,self.path))):
+                    skip = 'unrelated'
+                elif mode in ('auto','on'):
                     note = relay.context(options['strength'])
                     injected, skip = insert(text, packet, self.path, note)
-                except Exception:
-                    skip = 'context_unavailable'
+            except Exception:
+                skip = 'context_unavailable'
             if injected is not None and len(injected) > _MAX_BYTES:
                 injected, skip = None, 'request_capacity'
             relay.notify('relay_request', request_id=request_id, route=self.path,

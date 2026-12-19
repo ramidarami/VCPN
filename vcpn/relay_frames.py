@@ -47,6 +47,29 @@ def _field(text, field):
         pos = _WS.match(text, end).end() + 1
 
 
+def latest_user(packet, route):
+    """Inspect the latest user text only."""
+    field={'/api/generate':'prompt','/v1/responses':'input'}.get(route,'messages')
+    content=packet.get(field)
+    if route=='/api/generate' and (packet.get('raw') or packet.get('template')):
+        return ''
+    if field!='messages' and isinstance(content,str):
+        return content
+    if not isinstance(content,list):
+        return ''
+    for item in reversed(content):
+        if not isinstance(item,dict) or item.get('role')!='user':
+            continue
+        message=item.get('content')
+        if isinstance(message,str):
+            return message
+        if isinstance(message,list):
+            return '\n'.join(part['text'] for part in message if isinstance(part,dict)
+                             and part.get('type') in ('text','input_text') and isinstance(part.get('text'),str))
+        return ''
+    return ''
+
+
 def insert(text, packet, route, note):
     """Preserve system and history bytes. No injection into tools, raw templates or image data."""
     if not isinstance(note, str) or not note.strip():

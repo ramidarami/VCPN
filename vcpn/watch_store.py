@@ -56,7 +56,7 @@ def _valid(name):
             and all(p and not p.startswith('.') and p not in core.SKIP
                     and p.lower() not in core.SECRET_NAMES and not p.endswith((' ', '.'))
                     and ':' not in p and '\\' not in p for p in name.split('/'))
-            and Path(name).suffix.lower() in core.ASSET_EXTS | {'.py'})
+            and Path(name).suffix.lower() in core.ASSET_EXTS | core.SOURCE_EXTS)
 
 
 class Store:
@@ -94,7 +94,7 @@ class Store:
                     if stat.S_ISDIR(info.st_mode):
                         if not (getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400)):
                             todo.append(entry.path)
-                    elif Path(name).suffix.lower() in core.ASSET_EXTS | {'.py'}:
+                    elif Path(name).suffix.lower() in core.ASSET_EXTS | core.SOURCE_EXTS:
                         items.append((entry.path, info.st_size, info.st_mtime_ns,
                                       info.st_ctime_ns, info.st_ino, info.st_mode))
                         if len(items) > core.DEFAULT_LIMITS['max_files']:

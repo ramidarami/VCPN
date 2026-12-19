@@ -1,7 +1,8 @@
 """Project console. Static HTML/CSS and scripts are covered by the console CSP."""
 from . import _connections_page as devices
+from . import _structure_page as structure
 
-STYLE = devices.STYLE + """
+STYLE = devices.STYLE + structure.STYLE + """
 :root{color-scheme:dark;--bg:#0a101a;--ink:#eff4ff;--sub:#9daec4;--line:#263449;--line-hi:#427067;--glass-hi:#131f30;--holo:#61e1c4;--cyan:#65c7ff;--rose:#ff98a1}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -110,7 +111,7 @@ MAP = """
 HTML = """
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#193939" stroke="#34685f"/><path d="M8 11L17 26L28 9" stroke="#61e1c4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="9" r="3.5" fill="#cefbee"/></svg>
-<strong>VCPN</strong><small>0.1.0a11</small></div>
+<strong>VCPN</strong><small>0.1.0a13.dev12</small></div>
 <nav class="tabs"><button data-tab="home" data-i="현황판|Overview"></button><button data-tab="ask" data-i="AI에게 질문|Ask AI"></button><button id="settingsTab" data-i="프로젝트 설정|Project setup"></button></nav>
 <div class="row"><span class="live"><i class="dot"></i><span id="sync">…</span></span><button id="lang">English</button><button id="stop" data-i="종료|Stop"></button></div>
 </header>
@@ -120,6 +121,7 @@ HTML = """
 <div id="place"><b id="name">VCPN</b><p id="path"></p></div></div>
 <button id="discover" data-i="다시 찾기|Scan again" hidden></button></div>
 <div id="alert" class="pair" role="alert" hidden><b id="issue"></b><button id="restore" data-i="마지막 정상 상태로 복구|Restore passing files"></button></div>
+""" + structure.HTML + """
 <div class="stepbar" id="setupSteps" hidden>
 <button data-tab="memory"><i>1</i><span data-i="프로젝트 목표|Project"></span></button>
 <button data-tab="devices"><i>2</i><span data-i="사용할 도구|Tools"></span></button>
@@ -184,7 +186,7 @@ HTML = """
 <div class="tile"><small data-i="코딩 앱|Coding apps"></small><b id="hosts"></b><p id="hostDetail"></p></div>
 </div>
 <div class="grid"><div>
-<section class="card"><div class="pair"><h2 data-i="검사 결과|Check results"></h2><span id="status" class="tag"></span></div>
+<section class="card"><div class="pair"><h2 data-i="기능 테스트|Functional tests"></h2><span id="status" class="tag"></span></div>
 <div class="stats">
 <div><small data-i="통과|Passed"></small><b id="passed"></b></div>
 <div><small data-i="전체 검사|Checks"></small><b id="total"></b></div>
@@ -216,7 +218,8 @@ HTML = """
 <aside>
 <section class="card"><h2 data-i="프로젝트 정보|Project information"></h2><p id="askGoal" class="panel-copy"></p>
 
-<label class="pair line"><span data-i="프로젝트 정보 함께 보내기|Include project information"></span><input type="checkbox" class="switch" id="inject"></label>
+<div class="pair line"><label for="inject" data-i="프로젝트 정보 공유|Share project context"></label><select id="inject"><option value="auto" data-i="관련 질문만 자동|Automatic for related questions"></option><option value="on" data-i="항상 공유|Always share"></option><option value="off" data-i="공유 안 함|Never share"></option></select></div>
+<label class="pair line"><span data-i="승인된 Python 코드의 저장 후 진단 공유|Share saved Python diagnostics"></span><input type="checkbox" class="switch" id="chatDiagnostics"></label>
 <div class="pair line"><label for="strength" data-i="공유 범위|Share"></label><select id="strength"><option value="minimal" data-i="최소|Minimal"></option><option value="standard" data-i="표준|Standard"></option><option value="strict" data-i="엄격|Strict"></option></select></div>
 <p data-i="최소는 목표와 제약, 표준은 결정과 현재 작업, 엄격은 실패 유형과 검사 현황까지 공유합니다. 변경은 다음 요청부터 적용됩니다.|Minimal shares goals and constraints. Standard adds decisions and the current task. Strict adds failure class and check counts. Changes affect the next request."></p>
 <p id="shareState" class="line"></p>
@@ -261,6 +264,7 @@ function page(key){
   const changed=tab!==key;
   if(tab==='devices'&&changed)connections.leave();
   tab=key;
+  structural.show(data);
   const setup=!['home','ask'].includes(tab);
   $('setupSteps').hidden=!setup;
   $('settingsTab').classList.toggle('active',setup);
@@ -309,6 +313,7 @@ async function refresh(reset=false){
   }catch(e){
     if(closed||tag!==version)return;
     offlineLabels();
+    $('structure').hidden=true;
     $('home').parentNode.inert=true;
     connections.offline();
     for(let key of ['home','link','ask','memory','checksPage','devices','setupSteps','expertLine'])$(key).hidden=true;
@@ -328,7 +333,7 @@ async function run(op,args={},msg){
   }catch(e){notify(e.message);await refresh(true)}
   finally{
     locked=false;
-    if(!closed&&data)journey.render(data,false);
+    if(!closed&&data){journey.render(data,false);structural.show(data)}
   }
 }
 function render(s,reset){
@@ -351,7 +356,7 @@ function render(s,reset){
       T('현재 파일 기준 · 별도 완료 판정 없음','Workspace only · no plan credit'));
   put('status',ko?stateName(g.state)||g.state:g.state);
   $('status').classList.toggle('quiet',g.state!=='passed'&&g.state!=='restored');
-  if(g.mode==='off')put('status',T('검사 꺼짐','Checks off'));
+  if(g.mode==='off')put('status',dormantLabel(s));
   for(let k of ['passed','total','lost'])put(k,num(g[k]));
   put('revision',T('현재 ','Current ')+brief(g.revision)+'   ·   '+T('정상 기준 ','Passing ')+brief(g.baseline));
   const d=s.discovery;
@@ -360,10 +365,12 @@ function render(s,reset){
   $('alert').hidden=!showIssue;
   $('restore').hidden=!g.can_rollback;
   const reasons={checks_changed:T('검사 파일이 바뀌어 기존 기준을 확인할 수 없습니다.','The saved tests have changed.'),no_tests:T('실행할 검사를 찾지 못했습니다.','No runnable checks found.'),test_runner:T('검사 도구와 의존성을 확인하세요.','Check your runner and dependencies.')};
+  reasons.structure_review=T('구조 계약을 먼저 확인하세요. 통과 기준을 갱신하지 않았습니다.','Review structure first. The passing snapshot was not updated.');
   const detail=g.reason?' · '+(reasons[g.reason]||g.reason):'';
   put('issue',(g.lost?T('기존에 통과한 검사 '+g.lost+'건이 실패했습니다.','Previously passing checks lost: '+g.lost):
       (ko?stateName(g.state):g.state))+detail);
-  document.title=(g.lost?'⚠ ':'')+'VCPN · '+s.name;
+  structural.show(s);
+  document.title=(g.lost||s.structure.issues?.length?'⚠ ':'')+'VCPN · '+s.name;
   $('run').disabled=g.mode==='off'||g.state==='checking';
   put('requests',num(a.requests));
   put('busy',live.length?T('생성 중 ','Running ')+live.length:T('대기','Idle'));
@@ -379,9 +386,11 @@ function render(s,reset){
     $('policy').value=c.auto_rollback?'restore':'warn';
     $('origin').value=c.upstream||s.probe[0]?.origin||'';
     $('strength').value=c.strength;
-    $('inject').checked=!!s.proxy && c.inject;
+    $('inject').value=c.context_mode;
   }
   $('inject').disabled=!s.proxy;$('strength').disabled=!s.proxy;
+  $('chatDiagnostics').checked=!!s.proxy&&c.context_mode!=='off'&&!!c.chat_diagnostics;
+  $('chatDiagnostics').disabled=!s.proxy||c.context_mode==='off';
   $('disable').disabled=!s.proxy;
   $('access').hidden=!s.proxy;$('base').value=s.proxy?'http://127.0.0.1:'+s.proxy+'/v1':'';
   $('engines').replaceChildren();
@@ -407,7 +416,14 @@ function render(s,reset){
     let row=el($('log'),'div');el(row,'time',new Date(e.at*1000).toLocaleTimeString('en-GB'));
     const kind=e.kind.startsWith('watch.')?stateName(e.kind.slice(6)):
       ({'service.ready':'폴더 감지 시작','mcp.requested':'앱에서 진행 상황 확인','mcp.initialized':'앱 연결 확인','relay_request':'AI 요청','relay_response':'AI 응답','watch.passed':'검사 통과'})[e.kind];
-    const msg=el(row,'span',ko&&kind||e.kind.replaceAll('_',' ').replaceAll('.',' · '));
+    const sgEvent={'console.structure_accept':T('구조 기준 승인','Reference approved'),
+      'console.structure_restore':T('파일 복구 및 구조 재검사','File restored and structure rechecked'),
+      'console.structure_disable':T('구조 보호 해제','Reference removed'),
+      'structure.violation':T('구조 계약 위반','Structural violation'),
+      'structure.review':T('구조 변경 검토','Review changes'),
+      'structure.intact':T('구조 계약 유지','Structure intact'),
+      'structure.pending':T('구조 확인 중','Comparing structure')}[e.kind];
+    const msg=el(row,'span',sgEvent||ko&&kind||e.kind.replaceAll('_',' ').replaceAll('.',' · '));
     el(msg,'small',[e.client,e.route,e.outcome,e.reason,e.lost?T('손실 ','Lost ')+e.lost:'',e.output_tokens==null?'':e.output_tokens+' tok',e.injected?T('문맥 포함','Context added'):''].filter(Boolean).join(' · '));
   }
   $('capsule').replaceChildren();
@@ -427,7 +443,7 @@ $('discover').onclick=async()=>{await run('discover',{},T('로컬 탐색 완료'
 $('engine').onsubmit=e=>{
   e.preventDefault();
   let upstream=$('origin').value.trim();
-  if(confirm(upstream+'\n'+T('내가 소유하고 외부로 전달하지 않는 로컬 엔진임을 확인합니다. 이 세션에서 연결할까요?','I control this local engine and it does not forward data externally. Connect for this session?')))
+  if(confirm(upstream+'\n'+T('외부로 전달하지 않는 로컬 엔진을 연결합니다. 자동 모드는 관련 질문에 프로젝트 정보와 저장 진단을 공유합니다. 연결할까요?','This local engine does not forward data externally. Automatic mode shares project context and saved diagnostics on related questions. Connect?')))
     run('engine',{upstream,trust:true});
 };
 $('disable').onclick=()=>run('disable');
@@ -438,7 +454,15 @@ $('key').onclick=async()=>{
     catch{prompt(T('로컬 도구에만 복사하세요.','Copy to a local client only.'),r.key)}
   }catch(e){notify(e.message)}
 };
-$('inject').onchange=$('strength').onchange=()=>run('context',{inject:$('inject').checked,strength:$('strength').value});
+$('inject').onchange=$('strength').onchange=()=>run('context',{mode:$('inject').value,strength:$('strength').value});
+$('chatDiagnostics').onchange=()=>{
+  const enabled=$('chatDiagnostics').checked;
+  if(enabled&&!confirm(T('승인된 로컬 모델에 수정 위치와 제한된 승인 식을 공유할까요?','Share changed locations and limited approved expressions with the connected local models?'))){
+    $('chatDiagnostics').checked=false;
+    return;
+  }
+  run('chat_diagnostics',{enabled,consent:enabled});
+};
 $('checks').onsubmit=e=>{
   e.preventDefault();
   let mode=$('mode').value,framework=$('framework').value,automatic=mode!=='off'&&$('auto').checked;
@@ -554,7 +578,7 @@ const journey=(()=>{
     $('nextAction').disabled=locked;
     put('welcomeTitle',goal?T('어떤 목표를 이어갈까요?','Review your project goal'):T('이 프로젝트의 목표부터 정해 볼까요?','What is the goal of this project?'));
     put('scanSummary',d.test_files?T('검사 파일 '+d.test_files+'개를 찾았습니다.','Found '+d.test_files+' test files.'):T('아직 검사 파일이 없어요. 목표를 기록하고 AI를 사용할 수 있습니다.','No tests found yet. You can still save a goal and use a local model.'));
-    put('quickWatch',onOff(g.running));put('quickAuto',onOff(g.automatic));put('quickShare',onOff(c.inject&&s.engines_confirmed));
+    put('quickWatch',onOff(g.running));put('quickAuto',onOff(g.automatic));put('quickShare',onOff(c.context_mode!=='off'&&s.engines_confirmed));
     $('morePlan').hidden=s.capsule.state==='workspace';
     if(reset){
       $('suggested').value=c.framework;
@@ -568,12 +592,12 @@ const journey=(()=>{
     put('firstRun',c.mode==='off'?T('권한 확인 후 첫 검사','Review and run checks'):T('검사 실행','Run checks'));
     tip();
     put('testIntro',$('scanSummary').textContent+(d.test_files?T(' 모두 통과하면 복구 기준으로 저장합니다.',' A passing run creates a restore point.'):T(' 검사 파일을 추가하면 다시 찾기를 누르세요.',' Scan again after adding tests.')));
-    put('setupGuard',c.mode==='off'?T('검사 꺼짐','Checks off'):$('status').textContent);
-    put('protectNow',c.mode==='off'?T('파일 변경만 감지하고 있습니다. 검사를 허용해야 정상 상태를 기록할 수 있어요.','Watching for edits only. Enable checks to save a passing snapshot.'):
+    put('setupGuard',c.mode==='off'?dormantLabel(s):$('status').textContent);
+    put('protectNow',c.mode==='off'?T('기능 검사는 꺼져 있습니다. 구조 보호는 별도로 사용할 수 있어요.','Tests are off. Structural protection is available separately.'):
       (c.framework+' · '+(c.automatic?T('변경 시 자동 검사','Automatic checks'):T('수동 검사','Manual checks'))));
     put('proxy',s.engine_count?s.engine_count+T('개 연결',' connected'):s.proxy?T('직접 연결','Custom connection'):T('연결 안 됨','Not connected'));
     put('proxyDetail',s.proxy?T('이번 세션 완료 요청 ','Requests completed ')+s.activity.completed:T('선택 사항','Optional'));
-    put('watchDetail',c.mode==='off'?T('검사는 꺼져 있습니다.','Checks are off'):$('protectNow').textContent);
+    put('watchDetail',c.mode==='off'?(s.structure.seal?T('구조 보호 · 기능 테스트 꺼짐','Structure on · Tests off'):T('기능 테스트 꺼짐','Functional tests off')):$('protectNow').textContent);
     put('hosts',regs.length+T('개 등록',' registered'));
     put('hostDetail',asked.length?T('도구 사용 확인 · ','Tool used · ')+asked.join(', '):regs.length?T('이 폴더에서 호출 대기','No tool call for this folder yet'):T('필요할 때 연결하세요.','Connect whenever needed.'));
     put('agentsHelp',asked.length?T('이 프로젝트의 진행 정보를 읽었습니다.','Progress was read for this project.'):regs.length?T('등록한 앱에서 이 폴더를 다시 열고 아래처럼 요청하세요.','Reopen this folder in the registered app and paste the request below.'):T('코딩 앱에 진행 상황을 공유할 수 있어요.','Share progress with a coding app.'));
@@ -584,6 +608,7 @@ const journey=(()=>{
     const go=(title,desc,action,cb)=>{
       put('nextTitle',title);put('nextDetail',desc);put('nextAction',action);$('nextAction').hidden=!cb;$('nextAction').onclick=cb||null;
     };
+    $('nextBox').hidden=g.mode==='off'&&!d.test_files&&s.structure.state!=='off';
     if(failed)go(T('검사 결과를 확인하세요','Review the check results'),g.can_rollback?T('위에서 정상 상태로 복구할 수 있어요.','The restore action above is available.'):T('코드와 검사 환경을 확인한 뒤 다시 실행하세요.','Review the edits and test runner, then try again.'),T('보호 설정','Check settings'),()=>goto('checksPage'));
     else if(waiting)go(T('현재 파일을 검사하고 있습니다…','Checking your files…'),T('결과가 나오면 이 화면에 표시합니다.','Results will appear here.'),'');
     else if(g.state==='restored')go(T('파일을 복구했습니다','Files restored'),T('표시된 수치는 저장한 기록입니다. 새 검사로 확인하세요.','Counts show the saved snapshot. Run a fresh check.'),T('다시 검사','Recheck'),()=>$('run').click());
@@ -593,8 +618,8 @@ const journey=(()=>{
     else go(T('파일 변경을 지켜보고 있습니다','Watching your workspace'),$('scanSummary').textContent,s.engine_count?T('AI에게 질문','Ask AI'):T('도구 선택','Tools'),()=>goto(s.engine_count?'ask':'devices'));
     if(!s.engine_count&&activeEngines.length)linkState({items:[]});
     put('askGoal',goal||T('아직 프로젝트 목표를 기록하지 않았습니다.','No project goal saved.'));
-    put('shareState',!s.proxy||!c.inject?T('현재는 질문만 전송하며 위 목표를 함께 보내지 않습니다.','Only your question is sent. The goal is excluded.'):T('연결한 모든 AI의 다음 요청에 적용됩니다.','Applies to future requests across all connected engines.'));
-    $('inject').checked=!!s.proxy&&c.inject;$('strength').value=c.strength;
+    put('shareState',!s.proxy||c.context_mode==='off'?T('현재는 질문만 전송하며 위 목표를 함께 보내지 않습니다.','Only your question is sent. The goal is excluded.'):T('자동 모드에서는 이 프로젝트와 관련된 질문에만 보냅니다.','Automatic mode sends context only with project-related questions.'));
+    $('inject').value=c.context_mode;$('strength').value=c.strength;
     $('auto').disabled=$('mode').value==='off';
     ready();
   }
@@ -630,7 +655,7 @@ const journey=(()=>{
   $('askEngine').onchange=catalog;
   $('question').oninput=ready;
   $('examplePrompt').onclick=()=>{
-    $('question').value=data.config.inject?T('현재 목표를 요약하고, 다음 변경 전에 확인할 한 가지를 제안해 줘.','Summarize the goal and suggest one check before my next edit.'):T('수정한 뒤 기존 기능이 깨지지 않았는지 어떻게 확인하면 좋을까?','How can I check that an edit did not break earlier features?');
+    $('question').value=data.config.context_mode!=='off'?T('현재 프로젝트 목표를 요약하고, 다음 변경 전에 확인할 한 가지를 제안해 줘.','Summarize the project goal and suggest one check before my next edit.'):T('수정한 뒤 기존 기능이 깨지지 않았는지 어떻게 확인하면 좋을까?','How can I check that an edit did not break earlier features?');
     ready();$('question').focus()
   };
   $('clearAnswer').onclick=()=>{put('answer','');$('answerPanel').hidden=true};
@@ -651,6 +676,7 @@ const journey=(()=>{
 })();
 
 $('mode').onchange=()=>{$('auto').disabled=$('mode').value==='off'};
+""" + structure.SCRIPT + r"""
 language();page(location.hash==='#devices'?'devices':'home');refresh(true).then(follow);
 """
 PAGE = ("""<!doctype html><html lang="ko"><head><meta charset="utf-8">

@@ -80,6 +80,8 @@ def build_parser():
     parser.add_argument('--project', default='.', help='project directory')
     parser.add_argument('--workspace', help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest='command', required=True)
+    from . import plugin
+    plugin.commands(commands)
     from . import launcher
     launcher.commands(commands)
     from . import onboarding, board
@@ -388,6 +390,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     state = None
     try:
+        if args.command == 'plugin':
+            from . import plugin
+            return plugin.execute(args)
         if args.workspace is not None or args.command in ('setup','console','disconnect','stop','uninstall','user-mcp'):
             from . import launcher
             return launcher.execute(args)

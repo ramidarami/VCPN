@@ -90,7 +90,8 @@ class Devices:
                 engine_discovery.listener(int(origin.rsplit(':',1)[1]))!=owner):
             raise ValueError('Engine listener changed. Reconnect from the console.')
         return dict(upstream=origin,upstream_credential=credential,inject=service.config['inject'],
-                    strength=service.config['strength'])
+                    strength=service.config['strength'],
+                    context_mode=service.config.get('context_mode','on' if service.config['inject'] else 'off'))
 
     def _open(self,row,credential):
         name,origin,owner=row['id'],row['origin'],row['_owner']
@@ -107,7 +108,8 @@ class Devices:
             raise ValueError('Unexpected credential for this engine.')
         key=secrets.token_urlsafe(32)
         relay=Relay(0,key,lambda:self._options(name,owner,origin,credential),self.service.context,
-                    lambda event,**details:self.service.emit(event,engine=name,**details))
+                    lambda event,**details:self.service.emit(event,engine=name,**details),
+                    relevant=self.service.relevant)
         relay.start()
         self.sessions[name]=dict(label=row['label'],origin=origin,owner=owner,method=row['_method'],
                                  endpoint='http://127.0.0.1:'+str(relay.port),relay=relay,key=key,
@@ -132,6 +134,7 @@ class Devices:
             conn.close()
 
     def close(self):
+        self.service.share_diagnostics = False
         for name in list(self.sessions):
             self.sessions.pop(name)['relay'].stop()
         self.primary=''
@@ -166,10 +169,12 @@ class Devices:
                 rollback.append((user_apps,name))
                 user_apps.connect(name,items[name]['fingerprint'],target['endpoint'],target['key'])
             if added and self.service.config['inject']:
-                self.service._write(dict(self.service.config,inject=False))
+                self.service._write(dict(self.service.config,inject=False,context_mode='off'))
             if saved!=old:
                 _save(saved)
             self.primary=primary
+            if added:
+                self.service.share_diagnostics=self.service.config.get('context_mode')=='auto'
         except Exception as exc:
             blocked=False
             for adapter,name in reversed(rollback):
@@ -198,6 +203,8 @@ class Devices:
         _save(saved)
         if self.primary not in self.sessions:
             self.primary=next(iter(self.sessions),'')
+        if not self.sessions:
+            self.service.share_diagnostics = False
 
     def action(self,op,data):
         if op=='devices':
