@@ -52,13 +52,13 @@ def _all():
         if folder.resolve()!=folder or ws.core.is_linklike(folder):
             raise ValueError('Check the private workspace directory before removal.')
         if folder.is_dir() and not (folder/'settings.json').is_file() and (
-                any(folder.glob('mcp-*.json')) or (folder/'session.json').exists()):
+                any(folder.glob('mcp-*.json')) or (folder/'session.json').exists() or (folder/'agent.json').exists()):
             raise ValueError('Missing settings. Preserve the workspace backups before removing VCPN.')
         if folder.is_dir() and (folder/'settings.json').is_file():
             cfg=ws.load(folder/'settings.json')
             if not isinstance(cfg,dict) or not isinstance(cfg.get('root'),str):
                 raise ValueError('Unrecognized project settings. Check the private backup.')
-            if cfg.get('disconnected') and not any(folder.glob('mcp-*.json')):
+            if cfg.get('disconnected') and not (folder/'agent.json').exists() and not any(folder.glob('mcp-*.json')):
                 continue
             root=Path(cfg['root'])
             if not root.is_absolute() or ws.identity(root)!=folder.name:
@@ -71,13 +71,14 @@ def _discard(root, folder):
     from . import console
     from .connections import Connections
     console.stop(folder)
-    with ws.exclusive(folder):
+    with ws.exclusive(folder), ws.exclusive(folder,agent_only=True):
         cfg=ws.load(folder/'settings.json')
         if not cfg or Path(cfg['root'])!=root or ws.identity(root)!=folder.name:
             raise ValueError('Registration mismatch. Preserve the original project and settings.')
         cfg.update(mode='off',automatic=False,auto_rollback=False, trusted_python=None,
                    upstream='',key=secrets.token_urlsafe(32),inject=False,port=0,disconnected=True)
         ws.save(folder/'settings.json', cfg)
+        ws.private(folder/'agent.json').unlink(missing_ok=True)
         hosts=Connections(root,folder)
         if hosts.registered() and cfg['directory']!=ws.binding(root):
             raise ValueError('Project replaced. Restore the original location before disconnecting.')
@@ -106,6 +107,8 @@ def _uninstall(targets, confirmed):
     if not confirmed and (not sys.stdin.isatty() or input('Type UNINSTALL to continue: ').strip()!='UNINSTALL'):
         raise ValueError('Cancelled. No settings changed.')
     from .devices import disconnect_profiles
+    from . import plugin
+    plugin.remove_managed()
     disconnect_profiles()
     for root,folder in targets:
         _discard(root,folder)
@@ -150,7 +153,8 @@ def _remove_package(wait_for_launcher):
                 continue
         else:
             raise ValueError('Launcher still busy. Close it and use python -m vcpn uninstall.')
-    if _all() or _installed()!=str(Path(__file__).resolve()):
+    from . import plugin
+    if plugin.pending_hooks() or _all() or _installed()!=str(Path(__file__).resolve()):
         raise ValueError('Active project or changed environment. Removal cancelled.')
     code = subprocess.call([sys.executable,'-I','-m','pip','--isolated','uninstall',
                             '--disable-pip-version-check','--yes','vcpn'])
@@ -182,7 +186,7 @@ def _setup(service,args):
         if row['status']!='available' and not (row['registered'] and row['share_task']==args.share_task):
             raise ValueError('Resolve the MCP conflict for '+tool+' before setup.')
     if args.goal is not None:
-        service.action('memory',dict(goal=args.goal,decisions=service.config['decisions']))
+        service.action('memory',dict(goal=args.goal,decisions=service.memory()['decisions']))
     if args.port is not None:
         service._write(dict(service.config,port=args.port))
     if args.framework or args.trust_local or args.hyperv:

@@ -58,7 +58,7 @@ class LocalQuestion(unittest.TestCase):
         self.addCleanup(stub.shutdown)
         activity = service.Activity()
         self.app = SimpleNamespace(lock=threading.RLock(), _ensure=lambda: None,
-                                   context=lambda strength:'shared goal', activity=activity,
+                                   context=lambda strength:'shared goal', relevant=lambda prompt:True, activity=activity,
                                    emit=activity.emit, config=dict(inject=False, strength='minimal'))
         self.app.devices = devices.Devices(self.app)
         self.addCleanup(self.app.devices.close)

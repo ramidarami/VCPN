@@ -1,8 +1,8 @@
 # VCPN으로 Python 프로젝트 시작하기
 
-[콘솔과 에디터 연결](CONSOLE_KO.md) · [English](USER_GUIDE_EN.md) · 0.1.0a11 · Python 3.10 이상
+[콘솔과 에디터 연결](CONSOLE_KO.md) · [English](USER_GUIDE_EN.md) · 0.1.0a13.dev13 · Python 3.10 이상
 
-Windows ZIP 사용자는 [설치부터 첫 검사까지](CONSOLE_KO.md)를 참고하세요. 아래 절차는 휠과 터미널을 사용하는 방법입니다.
+에디터와 연동하려면 [콘솔 안내](CONSOLE_KO.md)를 참고하세요.
 
 먼저 오프라인 데모에서 기존 기능을 깨뜨리는 수정을 어떻게 걸러내는지 확인하세요. 이어서 내 프로젝트의 목표와 검사를 기록하고, 함수 하나를 별도 파일로 꺼내 수정안을 검토할 수 있습니다. 여기까지는 모델이나 GPU, 가상 머신이 필요 없습니다.
 
@@ -27,7 +27,7 @@ python3 -m venv .venv
 아래 명령은 인터넷 없이 휠을 설치합니다. 신뢰할 수 있는 소스 배포본으로 설치할 때는 첫 줄을 배포본 루트에서 실행하는 `python -m pip install .`로 바꾸세요. 소스 설치 중에는 빌드 도구를 내려받을 수 있습니다.
 
 ```sh
-python -m pip install --no-index --no-deps vcpn-0.1.0a11-py3-none-any.whl
+python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev13-py3-none-any.whl
 vcpn demo
 ```
 

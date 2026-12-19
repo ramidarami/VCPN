@@ -284,6 +284,9 @@ const connections=(()=>{
       if(list.some(d=>d.kind==='engine')||app)
         notes.push(T('선택한 로컬 엔진을 직접 관리하며 요청을 외부로 전달하지 않음을 확인합니다.',
                      'I control the selected local engines and confirm they do not forward requests externally.'));
+      if(list.some(d=>d.kind==='engine'))
+        notes.push(T('자동 모드는 프로젝트 관련 질문에만 목표와 승인된 저장 진단을 공유합니다.',
+                     'Automatic mode shares project goals and approved saved diagnostics only on relevant requests.'));
       if(app)notes.push(T('앱에서 사용할 엔진 · ','Engine for apps · ')+engine.label+' · '+engine.origin);
       if(list.some(d=>d.kind!=='engine'))
         notes.push(T('선택한 앱의 사용자 설정을 백업하고 수정합니다.','Back up and update the selected user settings.'));

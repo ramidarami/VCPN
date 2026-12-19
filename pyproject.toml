@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "vcpn"
-version = "0.1.0a11"
-description = "Watch Python tests for regressions, restore passing files and carry project decisions across coding sessions"
-keywords = ["regression-testing", "developer-tools", "local-llm", "test-automation", "session-handoff", "mcp"]
+version = "0.1.0a13.dev13"
+description = "Carry approved Python and JS/TS project decisions into Codex, Claude Code, MCP hosts, and local chat proxies, flag structural regressions after edits and recheck repairs"
+keywords = ["codex-plugin", "claude-code", "structural-checks", "developer-tools", "local-llm", "regression-testing", "session-handoff", "mcp", "typescript", "javascript"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -31,4 +31,4 @@ vcpn = "vcpn.cli:main"
 include = ["vcpn*"]
 namespaces = false
 [tool.setuptools.package-data]
-vcpn = ["demo_data/*.txt"]
+vcpn = ["demo_data/*.txt", "plugin_data/*.md", "js_support/*.cjs", "js_support/*.txt"]

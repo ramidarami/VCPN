@@ -1,0 +1,314 @@
+"""Compare approved Python declarations and explicit rules without executing project code."""
+from __future__ import annotations
+import ast
+import io
+import tokenize
+import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+
+from . import architecture, core, js_structural, watch_checks
+
+DECL = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+PARSE_ERRORS = (SyntaxError, ValueError, UnicodeError, RecursionError, OverflowError)
+
+
+def _empty(stmt):
+    if isinstance(stmt, ast.Pass):
+        return True
+    if isinstance(stmt, ast.Return):
+        return stmt.value is None
+    if isinstance(stmt, ast.Expr):
+        return isinstance(stmt.value, ast.Constant) and stmt.value.value is Ellipsis
+    if isinstance(stmt, ast.Raise):
+        target = stmt.exc.func if isinstance(stmt.exc, ast.Call) else stmt.exc
+        return isinstance(target, ast.Name) and target.id == 'NotImplementedError'
+    return False
+
+
+def _stub(node):
+    body = node.body[1:] if ast.get_docstring(node, clean=False) is not None else node.body
+    return all(map(_empty, body))
+
+
+def _signature(node):
+    fields = [node.decorator_list, getattr(node, 'type_params', [])]
+    if isinstance(node, ast.ClassDef):
+        fields.extend([node.bases, node.keywords,
+                       [n for n in node.body if isinstance(n, ast.AnnAssign)]])
+    else:
+        fields.extend([[node.args], [node.returns] if node.returns else []])
+    return (type(node).__name__, *(tuple(ast.dump(n) for n in row) for row in fields))
+
+
+def _members(tree, prefix=''):
+    # Module/class declarations only. Keep repeated definitions (properties/overloads).
+    for node in tree.body:
+        if isinstance(node, DECL):
+            key = prefix + node.name
+            yield key, node
+            if isinstance(node, ast.ClassDef):
+                yield from _members(node, key + '.')
+
+
+@dataclass(frozen=True)
+class Declaration:
+    signature: tuple
+    stub: bool
+    line: int
+    calls: frozenset
+
+
+def _index(path, content, allowed, need_calls):
+    tree = ast.parse(content, filename=path)
+    # ast.parse alone accepts e.g. a return outside a function. Never exec this code.
+    compile(tree, path, 'exec', dont_inherit=True)
+    return _analyze(tree, allowed, need_calls)
+
+
+def _analyze(tree, allowed, need_calls):
+    imports = frozenset(architecture._imports(tree))
+    symbols = defaultdict(list)
+    for name, node in _members(tree):
+        calls = (frozenset(architecture._calls(node))
+                 if name in need_calls and not isinstance(node, ast.ClassDef) else frozenset())
+        symbols[name].append(Declaration(_signature(node), _stub(node), node.lineno, calls))
+        if name in allowed and not isinstance(node, ast.ClassDef):
+            # Compare the remaining syntax including the declaration, decorators and defaults.
+            node.body = [ast.Pass()]
+    rest = core.digest(ast.dump(tree)) if allowed else None
+    return dict(symbols), imports, rest
+
+
+def partial_tree(path, content):
+    """Read independent top-level statements. Partial evidence can never clear syntax."""
+    tree = ast.Module(body=[], type_ignores=[])
+    hidden = set()
+    try:
+        # Respect the file's Python encoding. Do not guess at undecodable text.
+        if isinstance(content, bytes):
+            encoding, _ = tokenize.detect_encoding(io.BytesIO(content).readline)
+            content = content.decode(encoding)
+        text = content.replace('\r\n', '\n').replace('\r', '\n')
+    except (LookupError, *PARSE_ERRORS):
+        return tree, hidden, False
+    lines = text.split('\n')
+    starts = []
+    beginning = True
+    decorated = False
+    complete = True
+    header = {}
+    names = set()
+    previous = None
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            t, word, (line, col), _, _ = token
+            if t in (tokenize.INDENT, tokenize.DEDENT, tokenize.NL, tokenize.COMMENT, tokenize.ENDMARKER):
+                continue
+            if t == tokenize.ERRORTOKEN:
+                complete = False
+            if previous in ('def', 'class'):
+                if t == tokenize.NAME:
+                    names.add((line, unicodedata.normalize('NFKC', word)))
+                else:
+                    complete = False
+            if t == tokenize.NEWLINE:
+                if starts and previous == ':' and starts[-1] not in header:
+                    header[starts[-1]] = line
+                beginning = True
+            else:
+                if beginning and col == 0:
+                    if not decorated:
+                        starts.append(line)
+                    decorated = word == '@'
+                beginning = False
+            previous = word
+    except (tokenize.TokenError, *PARSE_ERRORS):
+        # An open string/bracket or a broken dedent may conceal later declarations.
+        complete = False
+    for start, end in zip(starts, starts[1:]+[len(lines)+1]):
+        chunk = '\n'.join(lines[start-1:end-1])
+        try:
+            part = ast.parse(chunk, filename=path)
+        except PARSE_ERRORS:
+            # A complete header is still evidence about the calling convention.
+            # Never check stub or call obligations against the synthetic body.
+            if start not in header:
+                continue
+            try:
+                part = ast.parse('\n'.join(lines[start-1:header[start]])+'\n    pass\n', filename=path)
+            except PARSE_ERRORS:
+                continue
+            if len(part.body)!=1 or not isinstance(part.body[0], DECL):
+                continue
+            hidden.add(part.body[0].name)
+        ast.increment_lineno(part, start-1)
+        tree.body.extend(part.body)
+    # A method with the same name as a missing function cannot replace it.
+    # Names in unparsed regions remain ambiguous, including unfinished headers.
+    recovered = {(n.lineno, n.name) for n in ast.walk(tree) if isinstance(n, DECL)}
+    return tree, hidden | {name for _, name in names - recovered}, complete
+
+
+def _lines(value):
+    if not isinstance(value, str):
+        raise ValueError('Expected rules as text.')
+    return [t.strip() for t in value.splitlines() if t.strip()]
+
+
+def _reference(text):
+    path, sep, name = text.partition(':')
+    if not path or (sep and not architecture._valid_name(name)):
+        raise ValueError('Use a relative Python path and a dotted name.')
+    return path, name
+
+
+def python_file(name):
+    return PurePosixPath(name).suffix.lower() == '.py' and not watch_checks.protected(name)
+
+
+def js_file(name):
+    return js_structural.is_js_file(name) and not watch_checks.protected(name)
+
+
+def supported_file(name):
+    return python_file(name) or js_file(name)
+
+
+class Contract:
+    def __init__(self, source, rules):
+        if not isinstance(rules, dict) or set(rules) != {'scope','imports','calls','lock'} or type(rules['lock']) is not bool:
+            raise ValueError('Invalid structural policy.')
+        self.rules = rules.copy()
+        self.scope = defaultdict(set)
+        for line in _lines(rules['scope']):
+            path, name = _reference(line)
+            if path not in source or (name and not supported_file(path)):
+                raise ValueError('Choose an existing file or method from this folder.')
+            self.scope[path].add(name)
+        self.banned = sorted(set(_lines(rules['imports'])))
+        if not all(architecture._valid_name(s) for s in self.banned):
+            raise ValueError('Use one absolute import prefix per line.')
+        self.calls = {}
+        for line in _lines(rules['calls']):
+            selector, _, call = line.partition('->')
+            path, name = _reference(selector.strip())
+            call = call.strip()
+            forbidden = call.startswith('!')
+            key = call[1:] if forbidden else call
+            if not name or not architecture._valid_name(key) or path not in source or not supported_file(path):
+                raise ValueError('Use file.py:function -> call or file.py:Class.method -> !call.')
+            self.calls.setdefault(path, {}).setdefault(name, set()).add((key, forbidden))
+        self.base = {}
+        self.hashes = {path:core.digest(blob) for path, blob in source.items()}
+        js = self._js_index(source)
+        for path, blob in source.items():
+            if not supported_file(path):
+                continue
+            try:
+                item = self._read(path, blob, js)
+            except PARSE_ERRORS as exc:
+                raise ValueError('Baseline requires valid Python or JavaScript/TypeScript source.') from exc
+            names = set(self.calls.get(path, {})) | (self.scope.get(path, set()) - {''})
+            for name in names:
+                entries = item[0].get(name, [])
+                if len(entries) != 1 or entries[0].signature[0] in ('ClassDef','TypeDef','ReExport'):
+                    raise ValueError('Choose a unique module function or class method.')
+            self.base[path] = item
+            if self._rules(path, item):
+                raise ValueError('The proposed baseline already violates an import or call rule.')
+        if not self.base:
+            raise ValueError('No supported Python or JavaScript/TypeScript source found outside test folders.')
+
+    def _js_index(self, source):
+        return js_structural.index_many({
+            path: (blob, self.scope.get(path, set()) - {''} if '' not in self.scope.get(path, ()) else (),
+                   self.calls.get(path, {}))
+            for path, blob in source.items() if js_file(path)
+        })
+
+    def _read(self, path, blob, js):
+        if js_file(path):
+            return js_structural.declarations(path, js[path], Declaration)
+        allowed = self.scope.get(path, set())
+        scoped = set() if '' in allowed else allowed
+        return _index(path, blob, scoped, self.calls.get(path, {}))
+
+    def _rules(self, path, item, partial=None):
+        symbols, imports, _ = item
+        out = []
+        for prefix in self.banned:
+            if any(s == prefix or s.startswith(prefix+'.') for s in imports):
+                out.append(('forbidden_import', prefix, None))
+        for name, checks in self.calls.get(path, {}).items():
+            entries = symbols.get(name, [])
+            if partial is not None and (not entries or name.split('.')[0] in partial):
+                continue
+            for call, forbidden in sorted(checks):
+                if len(entries) != 1 or ((call in entries[0].calls) == forbidden):
+                    out.append(('forbidden_call' if forbidden else 'missing_call', name+' → '+call,
+                                entries[0].line if entries else None))
+        return out
+
+    def compare(self, source):
+        issues = []
+        changed = sorted(path for path in set(source) | self.hashes.keys()
+                         if path not in source or core.digest(source[path]) != self.hashes.get(path))
+        try:
+            js = self._js_index({path: source[path] for path in changed if path in source})
+        except js_structural.ParserUnavailable:
+            js = {}
+        def issue(code, symbol='', line=None, *, explicit=True):
+            issues.append(dict(code=code, path=path, symbol=symbol, line=line,
+                               level='violation' if explicit or self.rules['lock'] else 'review'))
+        for path in changed:
+            if self.scope and path not in self.scope:
+                issue('scope')
+            if watch_checks.protected(path):
+                issue('protected_file')
+                continue
+            if not supported_file(path):
+                continue
+            if path not in source:
+                issue('file_removed', explicit=False)
+                continue
+            if js_file(path) and path not in js:
+                issue('parser_unavailable')
+                continue
+            partial = None
+            try:
+                current = self._read(path, source[path], js)
+            except PARSE_ERRORS as exc:
+                issue('syntax', line=getattr(exc, 'lineno', None))
+                if not isinstance(exc, SyntaxError) or not python_file(path):
+                    continue
+                tree, partial, complete = partial_tree(path, source[path])
+                current = _analyze(tree, set(), self.calls.get(path, {}))
+            for finding in self._rules(path, current, partial):
+                issue(*finding)
+            if path not in self.base:
+                continue
+            symbols, _, remainder = current
+            original, _, fixed = self.base[path]
+            if partial is None and fixed != remainder:
+                issue('scope')
+            for name, entries in original.items():
+                newer = symbols.get(name, ())
+                if partial is not None and (not complete or name.split('.')[0] in partial) and not newer:
+                    continue
+                if len(newer) < len(entries):
+                    if partial is None or not newer:
+                        issue('removed', name, explicit=False)
+                elif len(newer) > len(entries):
+                    issue('signature', name, newer[-1].line, explicit=False)
+                for before, after in zip(entries, newer):
+                    old_signature = before.signature[:2] if js_file(path) else before.signature
+                    new_signature = after.signature[:2] if js_file(path) else after.signature
+                    if old_signature != new_signature:
+                        issue('signature', name, after.line, explicit=False)
+                    if after.stub and not before.stub and (partial is None or name.split('.')[0] not in partial):
+                        issue('stub', name, after.line, explicit=False)
+        state = ('violation' if any(x['level']=='violation' for x in issues)
+                 else 'review' if issues else 'intact')
+        return dict(state=state, issues=issues, changed=changed)

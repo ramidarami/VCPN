@@ -1,10 +1,10 @@
 # Start a Python project with VCPN
 
-[Console and editor setup](CONSOLE.md) · [한국어](USER_GUIDE_KO.md) · 0.1.0a11 · Python 3.10 or newer
+[Console and editor setup](CONSOLE.md) · [한국어](USER_GUIDE_KO.md) · 0.1.0a13.dev13 · Python 3.10 or newer
 
 Try the offline demo first. Then create a private record of your goal and checks, export one function for editing and review the proposed change. You can do all of this without a model, GPU or virtual machine.
 
-For the Windows ZIP, follow [the launcher guide](CONSOLE.md). The instructions below use the wheel and terminal.
+For editor integration, follow the [console guide](CONSOLE.md).
 
 ## 1. Install and try the demo
 
@@ -27,7 +27,7 @@ python3 -m venv .venv
 Install the wheel offline. If you have a trusted source checkout instead, run `python -m pip install .` from its root. A source install can download build tools.
 
 ```sh
-python -m pip install --no-index --no-deps vcpn-0.1.0a11-py3-none-any.whl
+python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev13-py3-none-any.whl
 vcpn demo
 ```
 

@@ -57,6 +57,9 @@ class Managed(Session):
             if name==NEXT['name'] and self.sharing:
                 if cap['state']=='current':
                     result = cap
+                cfg=ws.memory(self.root,self.folder,cfg)
+                if cfg['next_task']:
+                    result['workspace_next']=cfg['next_task']
                 result['workspace_goal'] = cfg['goal']
                 result['workspace_decisions'] = cfg['decisions']
             return {'content':[{'type':'text','text':core.canon(result)}],'isError':False}

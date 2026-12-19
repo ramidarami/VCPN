@@ -92,6 +92,27 @@ class ProjectRelay(unittest.TestCase):
         finally:
             client.close()
 
+    def test_auto_gate_preserves_unrelated_wire_and_accepts_overrides(self):
+        self.options['context_mode']='auto'
+        self.relay.relevant=lambda prompt: 'total.py' in prompt
+        main=dict(role='user',content='What changed in total.py?')
+        ordinary=dict(role='user',content='Name the capital of Italy.')
+        general=encoded(dict(messages=[main,ordinary]))
+        related=encoded(dict(messages=[ordinary,main]))
+        self.request('/v1/chat/completions',general)
+        self.assertEqual(self.seen[-1][1],general)
+        self.assertEqual(self.contexts,[])
+        self.assertTrue(any(k=='relay_skip' and v['reason']=='unrelated' for k,v in self.log))
+        self.request('/v1/chat/completions',related)
+        self.assertIn(b'[VCPN project data]',self.seen[-1][1])
+        self.options['context_mode']='on'
+        self.request('/v1/chat/completions',general)
+        self.assertIn(b'[VCPN project data]',self.seen[-1][1])
+        self.options['context_mode']='off'
+        self.request('/v1/chat/completions',related)
+        self.assertEqual(self.seen[-1][1],related)
+        self.assertEqual(len(self.contexts),2)
+
     def test_exact_history_wire_prefix_and_live_toggle(self):
         prefix = ('{  "model" : "local",  "options" : {"temperature": 0.00},'
                   '"me\\u0073sages" : [ {"role":"system", "content":"고정 \\u0073"},\n'

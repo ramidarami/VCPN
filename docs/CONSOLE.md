@@ -6,7 +6,7 @@
 
 ### First run
 
-On Windows, extract the Windows ZIP to a new folder and double-click **Start VCPN.cmd**. The launcher needs Python 3.10+ with Tk and pip. Choose a folder or try a fresh shipping example. To reopen your edits, select that folder. The example button always creates another copy. For projects with dependencies, install the wheel in their environment.
+Install the release wheel in a dedicated environment and run `vcpn setup` from the project root with that environment active. For the shipping walkthrough, copy `examples/regression_demo` from the matching source ZIP to a new folder and open that copy. Run `vcpn demo` to try it directly in the terminal.
 
 1. **Project** shows the selected folder, detected test files and a place to record goals. Opening a folder alone grants no permission to run tests.
 2. **Tools** lets you connect a local service or a coding app. Review changes before approving. Bulk selection skips unavailable items, protected endpoints, profile-only matches and conflicts. You can continue without connecting.
@@ -18,13 +18,13 @@ On Windows, extract the Windows ZIP to a new folder and double-click **Start VCP
 - **Ask AI** lists local models from your approved service. No relay key or URL is needed here. A protected engine may require its own session credential. Only Send initiates generation. Each question is independent. Context sharing is optional and applies across connected engines. Answers never edit files.
 - For a coding app, reopen the same folder and paste the request from **Overview**. User registrations share check counts. Folder-specific connections take precedence. The console separates registration from calls in this workspace.
 - For a different chat client, use advanced connections under Tools. Manual endpoint changes in that app must be reversed there.
-- **Disconnect** restores managed entries. Before moving or deleting the installation, use **Uninstall VCPN** in the Windows launcher or `vcpn uninstall`. Direct pip removal does not restore settings. Project files, history and the private Python environment remain.
+Run `python -m vcpn uninstall` in the original environment and user profile to clean up native registrations and remove the package. On Windows this command waits for the result.
 
-The wizard supports user settings for Codex, Claude Code, Cursor and OpenCode V2. A profile alone does not prove an app is installed. Existing Codex TOML needs Python 3.11+ or tomli. API discovery checks loopback ports 11434, 11466, 11467, 8080 and 1234, local OLLAMA_HOST, saved origins and supported Strata launch profiles. Protected engines require a separate session key. After a restart, confirm the endpoint again. Each new route starts with context sharing off.
+The wizard supports user settings for Codex, Claude Code, Cursor and OpenCode V2. A profile alone does not prove an app is installed. Existing Codex TOML needs Python 3.11+ or tomli. API discovery checks loopback ports 11434, 11466, 11467, 8080 and 1234, local OLLAMA_HOST, saved origins and supported Strata launch profiles. Protected engines require a separate session key. After a restart, confirm the endpoint again. Approving a new local engine can turn on automatic context and saved diagnostics. Check the sharing controls before sending a prompt.
 
-The default private store for this version is `~/.vcpn-user-a11`. Do not reuse an older version's store. If overriding VCPN_HOME, use the same location in the launcher and the MCP host. Keep the store private. It contains configuration backups. A project disconnect leaves your user links available elsewhere. The all-projects command also removes those links.
+The default private store for this version is `~/.vcpn-user-a13-dev13`. Do not reuse an older version's store. If overriding VCPN_HOME, use the same location in the console and the MCP host. Keep the store private. It contains configuration backups. A project disconnect leaves your user links available elsewhere. The all-projects command also removes those links.
 
-Run `vcpn setup` in the project root, or run `vcpn --project PATH setup` from elsewhere. Choose a local working copy without secrets. The wizard looks for tests, supported agents and local engines. A new workspace starts with test execution, automatic rollback and context sharing disabled.
+Run `vcpn setup` in the project root, or run `vcpn --project PATH setup` from elsewhere. Choose a local working copy without secrets. The wizard looks for tests, supported agents and local engines. Test execution and automatic rollback start disabled. No engine receives context before your approval.
 
 The console opens in a separate browser window where supported, or in your browser. Keep its private control URL to yourself. Use `--no-open` to print the URL only.
 
@@ -60,7 +60,7 @@ Use `--framework pytest` for pytest. Start in warning mode. Optional automatic r
 
 Supported generation routes are `/v1/chat/completions`, `/v1/responses`, `/api/chat` and `/api/generate`. The engine must handle the chosen route. A browser app needs a local backend that sends requests on its behalf. Cross-origin browser requests are blocked.
 
-With injection off the original request body passes through unchanged. With injection enabled, **minimal** adds the goal and available constraints, **standard** adds decisions and the current task, and **strict** adds available failure information. The relay inserts a user-role note before the last user message and leaves the earlier prefix intact. Disable injection if the template rejects consecutive user messages. For a plain input string it prepends the note to that input. Raw generation templates may skip injection. Cache reuse depends on the engine.
+New workspace connections default to **Automatic** after local engine approval. It uses the latest user text, project file names and Python or JS/TS symbols to decide when to share. Requests classified as unrelated pass through unchanged. This filter can be wrong. Use **Always share** or **Never share** to override. Existing settings retain their former on or off choice. With injection enabled, **minimal** adds the goal and available constraints, **standard** adds decisions and the current task, and **strict** adds available failure information. The relay inserts a user-role note before the last user message and leaves the earlier prefix intact. Disable injection if the template rejects consecutive user messages. For a plain input string it prepends the note to that input. Raw generation templates may skip injection. Cache reuse depends on the engine.
 
 The console counts reported usage and fenced code blocks. Missing token counts remain unknown. A code block does not mean a file changed. The proxy supports JSON chat requests, SSE and Ollama NDJSON. Requests above 64 MiB are rejected. Frames above 2 MiB pass through without usage inspection.
 
@@ -72,9 +72,19 @@ VCPN backs up supported settings before adding its entry. Restart the host with 
 
 ## Disconnect or uninstall
 
-On Windows, run `python -m vcpn uninstall` in the same virtual environment for synchronous confirmation. When started through `vcpn uninstall`, removal runs after the Windows launcher exits. Check the displayed log for a final `REMOVED` line.
+Run `python -m vcpn uninstall` in the original environment and user profile to clean up native registrations and remove the package. On Windows this command waits for the result.
 
 - `vcpn disconnect` stops this project's service, revokes its approvals and proxy key, and removes managed registrations. `vcpn disconnect --all` covers this user's registered projects.
 - `vcpn uninstall` asks for confirmation, disconnects registered projects and then removes the package from the active environment. **Plain pip uninstall skips connection cleanup.** If you already used pip, reinstall the same wheel under the same account and use the VCPN command.
 - Later unrelated settings stay in place. A conflicting change to a managed entry can stop removal. Keep the private backups and inspect the entry before retrying. Restore any manually configured endpoint or MCP entry yourself.
-- Projects, capsules, goals, snapshots and optional dependencies remain. Keep the private workspace store outside version control. If you use `VCPN_HOME`, keep it unchanged through cleanup.
+- Disconnecting removes agent enrollment and the shared notes. Projects, capsules, private console notes, snapshots and optional dependencies remain. Keep the private workspace store outside version control. If you use `VCPN_HOME`, keep it unchanged through cleanup.
+
+### Saved structural diagnostics in local chat
+
+Approve the current reference in the Structure panel. Connect an operator-controlled
+local engine and check the context and saved diagnostics controls.
+The next chat request compares the live saved files to that reference and can include
+a scoped suggestion. The console chat sends one question at a time. It never saves
+responses into project files. External chat clients must support a custom authenticated
+API endpoint for the relay. The permission expires when the connection is closed.
+
