@@ -277,7 +277,7 @@ class Service:
                     raise
             elif op == 'check':
                 self.guard.check()
-            elif op in ('structure_accept', 'structure_disable', 'structure_restore'):
+            elif op in ('structure_accept', 'structure_disable', 'structure_restore', 'structure_restore_symbol'):
                 self.guard.structure_action(op, data)
             elif op == 'rollback':
                 if not data.get('revision') or data.get('consent') is not True:

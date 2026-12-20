@@ -117,9 +117,14 @@ class Guard:
                 self._armed = False
             elif op == 'structure_disable':
                 ref.disable()
-            elif op == 'structure_restore':
+            elif op in ('structure_restore', 'structure_restore_symbol'):
+                symbol = None
+                if op == 'structure_restore_symbol':
+                    symbol = data.get('symbol')
+                    if not isinstance(symbol, str) or not symbol.isidentifier():
+                        raise ValueError('Select a function to restore.')
                 try:
-                    restored = ref.restore(source, data['path'])
+                    restored = ref.restore(source, data['path'], symbol=symbol)
                 except Exception:
                     self._stamp = None
                     self._wake.set()

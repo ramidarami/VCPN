@@ -38,7 +38,9 @@ def commands(parsers):
     disconnect.add_argument('--all',action='store_true',help='disconnect every registered project for this user')
     uninstall=parsers.add_parser('uninstall',help='restore connections before removing the installed package',
                                  allow_abbrev=False)
-    uninstall.add_argument('--yes',action='store_true',help='confirm restoration and pip package removal')
+    uninstall.add_argument('--yes',action='store_true',help='confirm the requested cleanup')
+    uninstall.add_argument('--keep-package',action='store_true',
+                           help='restore managed settings and disconnect projects without removing VCPN')
 
 
 def _all():
@@ -90,7 +92,7 @@ def _discard(root, folder):
         print('Disconnected',root.name)
 
 
-def _uninstall(targets, confirmed):
+def _uninstall(targets, confirmed, *, keep_package=False):
     from importlib.metadata import distribution, PackageNotFoundError
     try:
         package=distribution('vcpn')
@@ -100,11 +102,15 @@ def _uninstall(targets, confirmed):
         raise ValueError('Run the installed VCPN from its own environment.')
     if _installed()!=str(Path(__file__).resolve()):
         raise ValueError('Different package environment. Use disconnect --all and your package manager.')
-    print('Disconnect',len(targets),'managed projects for this user. Uninstall vcpn',package.version,
-          'from', sys.executable)
+    print('Disconnect',len(targets),'managed projects and remove managed integrations for this user.')
+    if keep_package:
+        print('Keep vcpn',package.version,'installed in',sys.executable)
+    else:
+        print('Uninstall vcpn',package.version,'from',sys.executable)
     print('Keeps projects, capsules, private notes, snapshots and optional dependencies.')
     print('Revert any API addresses you entered manually in other apps.')
-    if not confirmed and (not sys.stdin.isatty() or input('Type UNINSTALL to continue: ').strip()!='UNINSTALL'):
+    word = 'DISCONNECT' if keep_package else 'UNINSTALL'
+    if not confirmed and (not sys.stdin.isatty() or input(f'Type {word} to continue: ').strip()!=word):
         raise ValueError('Cancelled. No settings changed.')
     from .devices import disconnect_profiles
     from . import plugin
@@ -112,8 +118,11 @@ def _uninstall(targets, confirmed):
     disconnect_profiles()
     for root,folder in targets:
         _discard(root,folder)
-    if _all():
-        raise ValueError('Active workspace remains. Package removal cancelled.')
+    if _all() or plugin.pending_hooks():
+        raise ValueError('An active workspace or managed hook remains. Review the local settings.')
+    if keep_package:
+        print('Disconnected. VCPN remains installed.')
+        return 0
     if os.name=='nt' and Path(sys.argv[0]).name.lower()!='__main__.py':
         # pip cannot delete a running Windows launcher. Leave a verifiable receipt.
         import tempfile
@@ -236,7 +245,7 @@ def execute(args):
         managed.run(args.workspace,args.client,args.share_task)
         return 0
     if args.command=='uninstall':
-        return _uninstall(_all(),args.yes)
+        return _uninstall(_all(),args.yes,keep_package=args.keep_package)
     if args.command=='user-mcp':
         from . import user_mcp
         if args.project!='.':

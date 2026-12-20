@@ -75,15 +75,15 @@ def _mcp_config(python):
     )})
 
 
-def catalogue():
-    python = Path(sys.executable).absolute()
+def catalogue(*, python=None, version=None):
+    python = Path(sys.executable).absolute() if python is None else python
     command = _command(python)
     entries = {event:[{'hooks':[{'type':'command', 'command':command, 'timeout':15,
                                   'statusMessage':'Checking VCPN project state'}]}] for event in EVENTS}
     # A new session receives a fresh snapshot at the first user prompt. Resumed
     # sessions and compactions must also work without another owner message.
     entries['SessionStart'][0]['matcher']='^(resume|clear|compact|fork)$'
-    manifest = dict(name=PLUGIN, version=__version__, description='Remember approved project decisions and report Python and JS/TS structural damage after edits.',
+    manifest = dict(name=PLUGIN, version=version or __version__, description='Remember approved project decisions and report Python and JS/TS structural damage after edits.',
                     skills='./skills/', mcpServers='./.mcp.json',
                     interface=dict(displayName='VCPN', shortDescription='Preserve project intent and catch structural regressions',
                                    category='Developer Tools'))
@@ -131,13 +131,33 @@ def mcp_bundle():
 
 
 def _claude_settings_path(scope='user', project=None):
-    override = os.environ.get('VCPN_CLAUDE_SETTINGS')
-    if override:
-        return Path(override).absolute()
+    """Bind the selected scope before creating a settings file or receipt."""
+    def configured(name):
+        value = os.environ.get(name)
+        if value is None:
+            return None
+        path = Path(value)
+        if (not path.is_absolute() or '..' in path.parts or path == path.parent
+                or any(c in value for c in '\r\n') or path.drive.startswith('\\\\')):
+            raise ValueError(f'Use an absolute local path without parent traversal for {name}.')
+        return path
+
+    default = Path.home().absolute() / '.claude' / 'settings.json'
+    profile = configured('CLAUDE_CONFIG_DIR')
+    override = configured('VCPN_CLAUDE_SETTINGS')
+    user = profile / 'settings.json' if profile is not None else default
     if scope == 'project':
-        base = Path(project or '.').absolute()
-        return base / '.claude' / 'settings.json'
-    return Path.home().absolute() / '.claude' / 'settings.json'
+        base = Path('.' if project is None else project).absolute()
+        target = base / '.claude' / 'settings.json'
+        if (project == '' or base == base.parent or target in (default, user, override)
+                or not base.is_dir() or base.resolve() != base):
+            raise ValueError('Choose an existing project directory separate from the Claude user profile.')
+        return target
+    if scope != 'user':
+        raise ValueError('Unknown Claude settings scope.')
+    if override is not None and profile is not None and override != user:
+        raise ValueError('VCPN_CLAUDE_SETTINGS conflicts with CLAUDE_CONFIG_DIR. Select one Claude profile.')
+    return override if override is not None else user
 
 
 def _managed_claude_hook(handler, home):
@@ -324,25 +344,56 @@ def _codex(*args):
     return run.stdout
 
 
+def _read_catalogue(dest, expected):
+    from . import workspace as ws, core
+    if not dest.is_dir() or core.is_linklike(dest) or dest.resolve()!=dest:
+        raise ValueError('Invalid catalogue directory.')
+    directories={parent.as_posix() for name in expected for parent in Path(name).parents}
+    actual={}
+    for p in dest.rglob('*'):
+        name=p.relative_to(dest).as_posix()
+        if core.is_linklike(p) or p.resolve()!=p:
+            raise ValueError('Links are not permitted in the local catalogue.')
+        if p.is_dir() and name in directories:
+            continue
+        if name not in expected or not p.is_file():
+            raise ValueError('Unexpected entry in the local catalogue.')
+        actual[name]=ws.private(p).read_bytes()
+    return actual
+
+
+def _unmodified_previous(actual):
+    # Reconstruct all five files from data only. Never run the old interpreter.
+    prefix='plugins/'+PLUGIN+'/'
+    try:
+        python=json.loads(actual[prefix+'.mcp.json'])['mcpServers']['vcpn_guard']['command']
+        version=json.loads(actual[prefix+'.codex-plugin/plugin.json'])['version']
+        if not isinstance(python,str) or not isinstance(version,str):
+            return False
+        release,sep,build=version.rpartition('.dev')
+        if not sep or release!=__version__.rpartition('.dev')[0] or not build.isdecimal():
+            return False
+        return actual==catalogue(python=Path(python),version=version)
+    except (KeyError,TypeError,ValueError):
+        return False
+
+
 def manage(install):
     from . import workspace as ws, core
     dest=ws.home().parent/'codex-marketplace'
+    expected=catalogue()
+    # A removed plugin can leave its generated catalogue behind. Keep that
+    # directory intact and pin a separate path to this build and interpreter.
+    alternate=dest.with_name(dest.name+'-'+core.digest(core.canon([__version__,str(sys.executable)]))[:20])
     response=json.loads(_codex('marketplace','list','--json'))
     matches=[x for x in response['marketplaces'] if x['name']==MARKET]
     if matches:
-        if len(matches)!=1 or Path(matches[0].get('root','')).resolve()!=dest:
+        registered=Path(matches[0].get('root',''))
+        if len(matches)!=1 or registered not in (dest,alternate) or registered.resolve()!=registered:
             raise ValueError('Another marketplace uses this name. No changes made.')
+        dest=registered
     def verify():
-        expected=catalogue()
-        if not dest.is_dir() or core.is_linklike(dest) or dest.resolve()!=dest:
-            raise ValueError('Invalid catalogue directory.')
-        actual={}
-        for p in dest.rglob('*'):
-            if core.is_linklike(p) or p.resolve()!=p:
-                raise ValueError('Links are not permitted in the local catalogue.')
-            if p.is_file():
-                actual[p.relative_to(dest).as_posix()]=ws.private(p).read_bytes()
-        if actual!=expected:
+        if _read_catalogue(dest,expected)!=expected:
             raise ValueError('Local plugin files or Python version differ. Review the catalogue before replacing it.')
     present=False
     if matches:
@@ -366,17 +417,28 @@ def manage(install):
             print('VCPN already installed. Current enable and trust settings were preserved.')
             return
         dest.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
-        if not dest.exists():
+        if not matches and os.path.lexists(dest):
+            actual=_read_catalogue(dest,expected)
+            if actual!=expected:
+                if receipt.exists() or not _unmodified_previous(actual):
+                    raise ValueError('Review the existing Codex catalogue and registration. No files replaced.')
+                dest=alternate
+        if not os.path.lexists(dest):
             export(dest)
         verify()
+        had_receipt=receipt.exists()
         ws.save(receipt,dict(host='codex',target=str(_profile()),python=ws.interpreter()))
-        if not matches:
-            _codex('marketplace','add',str(dest))
+        added=False
         try:
+            if not matches:
+                _codex('marketplace','add',str(dest))
+                added=True
             _codex('add',ID,'--json')
         except ValueError:
-            if not matches:
+            if added:
                 _codex('marketplace','remove',MARKET)
+            if not had_receipt and not matches:
+                receipt.unlink(missing_ok=True)
             raise
         print('VCPN installed. Start a new local Codex session, review the five hooks in /hooks, then request project registration.')
     elif matches:

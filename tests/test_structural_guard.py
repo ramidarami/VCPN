@@ -162,6 +162,66 @@ class StructureWorkspace(unittest.TestCase):
         with closing(sqlite3.connect(self.g._store.path)) as db:
             self.assertEqual(STUB,db.execute('SELECT content FROM structure_backup').fetchone()[0])
 
+    def test_restore_one_function_through_console_action(self):
+        from vcpn.service import Service
+        from vcpn import workspace as ws
+        self.file.write_bytes(BASE + b'\ndef fee():\n    return 2\n')
+        env = patch.dict(os.environ, VCPN_HOME=str(self.vault / 'profile'))
+        env.start()
+        self.addCleanup(env.stop)
+        folder = ws.open_store(self.root, create=True)
+        ws.settings(self.root, folder, create=True)
+        service = Service(self.root, folder)
+        self.addCleanup(service.stop)
+        self.g = service.guard
+        self.g._info['running'] = True
+        self.g.debounce = 0
+        self.tick()
+        self.agree()
+        changed = STUB + b'\ndef fee():\n    return 7\n'
+        self.file.write_bytes(changed)
+        self.tick()
+        self.assertEqual({'lib.py':['format_line']}, service.status()['structure']['symbol_targets'])
+        service.action('structure_restore_symbol', dict(self.params(), path='lib.py', symbol='format_line'))
+        self.assertEqual(BASE + b'\ndef fee():\n    return 7\n', self.file.read_bytes())
+        self.assertEqual('intact', self.g.structure_status()['state'])
+        self.assertIsNone(self.g.status()['passed'])
+        self.calls.assert_not_called()
+        with closing(sqlite3.connect(self.g._store.path)) as db:
+            self.assertEqual(changed, db.execute('SELECT content FROM structure_backup').fetchone()[0])
+
+    def test_symbol_request_cannot_fall_back_or_apply_to_stale_edits(self):
+        self.defect()
+        args = dict(self.params(), path='lib.py')
+        for symbol in (None, 'other', '../format_line'):
+            with self.subTest(symbol=symbol), self.assertRaises(ValueError):
+                self.g.structure_action('structure_restore_symbol', dict(args, symbol=symbol))
+        self.assertEqual(STUB, self.file.read_bytes())
+        self.file.write_bytes(STUB + b'# edited after approval\n')
+        with self.assertRaises(ValueError):
+            self.g.structure_action('structure_restore_symbol', dict(args, symbol='format_line'))
+        self.assertEqual(STUB + b'# edited after approval\n', self.file.read_bytes())
+
+    def test_ambiguous_and_invalid_files_only_offer_explicit_file_restore(self):
+        self.agree()
+        for broken in (BASE + STUB, STUB + b'x = (\n', b'@wrap\n' + STUB):
+            with self.subTest(broken=broken):
+                self.file.write_bytes(broken)
+                self.tick()
+                status = self.g.structure_status()
+                self.assertEqual({}, status['symbol_targets'])
+                self.assertEqual(['lib.py'], status['targets'])
+
+    def test_partial_restore_preserves_crlf_bom_and_unterminated_sibling(self):
+        bom = b'\xef\xbb\xbf'
+        self.file.write_bytes(bom + BASE + b'\nfee = 2')
+        self.tick()
+        self.agree()
+        self.file.write_bytes(bom + STUB.replace(b'\n', b'\r\n') + b'\r\nfee = 7')
+        self.tick()
+        self.g.structure_action('structure_restore_symbol', dict(self.params(), path='lib.py', symbol='format_line'))
+        self.assertEqual(bom + BASE.replace(b'\n', b'\r\n') + b'\r\nfee = 7', self.file.read_bytes())
+
     def test_deleted_file_restore_and_late_arrival(self):
         self.agree()
         self.file.unlink()

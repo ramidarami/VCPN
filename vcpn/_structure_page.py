@@ -94,7 +94,8 @@ const structural=(()=>{
       file_removed:T('파일 삭제','File removed'),protected_file:T('검사 또는 설정 파일 변경','Test or configuration file changed'),
       syntax:T('구문 오류','Syntax error'),parser_unavailable:T('JS·TS 검사기 사용 불가','JS/TS parser unavailable'),
       forbidden_import:T('금지된 모듈 참조','Forbidden import'),missing_call:T('필수 직접 호출 누락','Missing required call'),
-      forbidden_call:T('금지된 직접 호출','Forbidden call')
+      forbidden_call:T('금지된 직접 호출','Forbidden call'),
+      forwarding:T('기존 인자 전달 누락','Missing forwarded argument')
     };
     put('sgTitle',names[state]+(problems.length?' · '+problems.length+T('건',problems.length===1?' finding':' findings'):''));
     put('sgDescription',state==='off'?T('저장한 뒤 함수 삭제, 선언 변경, 빈 구현과 구문 오류를 감지합니다.','Detect removed functions, signature changes, empty implementations and syntax errors after saving.'):
@@ -129,7 +130,19 @@ const structural=(()=>{
       el(facts,'code',path);
       for(const p of items)el(facts,'p',[reason[p.code],p.symbol,p.line?'L'+p.line:''].filter(Boolean).join(' · '),'sg-fact');
       if(!targets.includes(path))continue;
-      const btn=el(row,'button',T('이 파일 복구','Restore file'),'sg-restore');
+      const controls=el(row,'div','','row');
+      for(const symbol of x.symbol_targets?.[path]||[]){
+        const only=el(controls,'button',T('이 함수만 복구','Restore only')+' '+symbol);
+        only.disabled=disabled;
+        only.onclick=async()=>{
+          if(locked||data.structure.revision!==x.revision||data.structure.seal!==x.seal)return;
+          const text=T('이 함수 전체를 승인본으로 되돌릴까요? 함수 안의 편집은 교체됩니다.','Restore the approved version of this entire function? Edits inside this function will be replaced.');
+          if(confirm(path+' · '+symbol+'\n'+text)){
+            await run('structure_restore_symbol',{...payload(),path,symbol},T('함수를 복구하고 구조를 다시 검사했습니다.','Function restored and structure rechecked.'));
+          }
+        };
+      }
+      const btn=el(controls,'button',T('이 파일 복구','Restore file'),'sg-restore');
       btn.disabled=disabled;
       btn.onclick=async()=>{
         if(locked||data.structure.revision!==x.revision||data.structure.seal!==x.seal)return;

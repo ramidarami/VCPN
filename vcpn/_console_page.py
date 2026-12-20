@@ -111,7 +111,7 @@ MAP = """
 HTML = """
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#193939" stroke="#34685f"/><path d="M8 11L17 26L28 9" stroke="#61e1c4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="9" r="3.5" fill="#cefbee"/></svg>
-<strong>VCPN</strong><small>0.1.0a13.dev13</small></div>
+<strong>VCPN</strong><small>0.1.0a13.dev18</small></div>
 <nav class="tabs"><button data-tab="home" data-i="현황판|Overview"></button><button data-tab="ask" data-i="AI에게 질문|Ask AI"></button><button id="settingsTab" data-i="프로젝트 설정|Project setup"></button></nav>
 <div class="row"><span class="live"><i class="dot"></i><span id="sync">…</span></span><button id="lang">English</button><button id="stop" data-i="종료|Stop"></button></div>
 </header>
@@ -423,6 +423,7 @@ function render(s,reset){
       ({'service.ready':'폴더 감지 시작','mcp.requested':'앱에서 진행 상황 확인','mcp.initialized':'앱 연결 확인','relay_request':'AI 요청','relay_response':'AI 응답','watch.passed':'검사 통과'})[e.kind];
     const sgEvent={'console.structure_accept':T('구조 기준 승인','Reference approved'),
       'console.structure_restore':T('파일 복구 및 구조 재검사','File restored and structure rechecked'),
+      'console.structure_restore_symbol':T('함수 복구 및 구조 재검사','Function restored and structure rechecked'),
       'console.structure_disable':T('구조 보호 해제','Reference removed'),
       'structure.violation':T('구조 계약 위반','Structural violation'),
       'structure.review':T('구조 변경 검토','Review changes'),

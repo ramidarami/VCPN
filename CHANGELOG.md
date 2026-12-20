@@ -1,5 +1,33 @@
 # Changes
 
+## 0.1.0a13.dev18 · Installation and recovery
+
+- Codex can install in a new Python environment after you remove the previous integration. An unchanged, unregistered catalogue stays in place. The installer refuses conflicting registrations and modified catalogues.
+- Claude Code user hooks follow the selected local profile. Project hooks use the chosen project. Conflicting profile settings stop installation before any write.
+- A missing required call or an unexpected forbidden call now identifies the eligible Python function for selective restore. The console keeps nearby edits and rechecks the affected function before saving.
+
+## 0.1.0a13.dev17 · Review both sides of an edit
+
+- Agent feedback now identifies certain JS/TS parameter-to-literal substitutions and changes to inclusive or exclusive comparisons. These are review notes. They do not trigger a restore, block local tests, or force a repair turn by themselves.
+- Initial feedback can name up to six additional changed, approved source paths so agents with limited file discovery can find related work.
+
+## 0.1.0a13.dev17 · Follow-up checks
+
+- After an edit clears some findings, the hook keeps reporting unchanged outstanding findings without requesting another turn solely for them.
+
+## 0.1.0a13.dev16 · JavaScript and TypeScript argument forwarding
+
+- The guard reports a missing forwarded parameter at its call site. Hook feedback includes the current and approved calls together and keeps private default values masked.
+
+## 0.1.0a13.dev15 · JavaScript and TypeScript options
+
+- The structural guard accepts a compatible addition to a destructured options parameter when existing bindings, defaults and type requirements are preserved. If another part of the same declaration breaks, feedback identifies the optional keys to retain during repair.
+
+## 0.1.0a13.dev14 · Narrow recovery and unified cleanup
+
+- The console can restore an eligible top-level Python function from the approved reference while preserving edits elsewhere in the file. The recovery checks the revision again and keeps the preceding file locally.
+- `vcpn uninstall --keep-package` uses the managed uninstall cleanup to remove hooks and disconnect projects without removing the wheel. It keeps unrelated host settings and local snapshots.
+
 ## 0.1.0a13.dev13 · Registration, handoff and packaging fixes
 
 - Project disconnect now revokes agent enrollment. Managed uninstall removes the native installations recorded under the current private store. Claude Code settings are restored byte for byte if untouched, and later unrelated edits are retained.

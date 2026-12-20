@@ -6,6 +6,8 @@ VCPN runs locally in Python. The JS/TS structural check also needs Node.js. Use 
 
 ## Console and editor integrations
 
+After registration, a supported agent can receive relative source paths and names from the approved project. When a finding is open, initial feedback can include up to six additional changed source paths. JS/TS comparison notes may include identifier and property names. Masking a literal does not anonymize a project. Review the folder before sharing it with any host.
+
 Native plugin installation keeps a private receipt. Claude Code settings backups can include other tools’ credentials. Keep the private store outside repositories. Only share approved project notes with trusted hosts. Console notes saved before agent registration remain separate. Before upgrading, remove any previous native integration using the environment that installed it.
 
 - User registrations run a pinned local interpreter. They expose check counts for an enrolled working directory. No test permission is granted by detecting a host. Keep the private registration store and its full configuration backups out of source control.

@@ -2,14 +2,14 @@
 
 # 🧭 VCPN · Vibe-Coding Progress Navigator
 
-### Catch breaking AI edits. Carry approved project rules into the next session.
+### Show your coding agent what changed on both sides of a call.
 
-> You ask for free shipping over $50. The edit also makes $5 orders free.
-> VCPN’s console flags the failed shipping check, lets you restore the passing file, and runs the check again.
+> You ask for a new display option. The edit also drops a parameter in one module and replaces the caller's input with a constant in another.
+> VCPN shows the agent the approved declaration and the changed call site. You decide which changes belong.
 
-`0.1.0a13.dev13` · `Public alpha` · `Python 3.10–3.12 verified` · `Python / JS / TS structural checks` · `Apache-2.0`
+`0.1.0a13.dev18` · `Local release candidate` · `Python / JS / TS structural checks` · `Apache-2.0`
 
-[**Download the dev13 wheel**](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev13/vcpn-0.1.0a13.dev13-py3-none-any.whl) · [Quickstart](#quickstart) · [Connect an agent](#connect-an-agent) · [Verification](#verification) · [한국어 설치](#한국어-설치)
+[Quickstart](#quickstart) · [Connect an agent](#connect-an-agent) · [Verification](#verification) · [한국어 설치](#한국어-설치)
 
 </div>
 
@@ -17,7 +17,16 @@
 
 ## 🧭 How VCPN works
 
-VCPN sits between AI edits and Git commits. Use the **console** to recheck saved changes and restore a passing snapshot, or connect a **coding agent** to get feedback on broken signatures, missing declarations, and stubs against an approved project baseline.
+VCPN compares saves with a project snapshot you approve. Connect **Codex or Claude Code** to carry the goal and decisions across sessions and review changes even without tests. The **console** can also run trusted Python tests and restore a passing snapshot.
+
+**What reaches the agent** · Example from a two-file JavaScript edit
+
+| Location | Approved | Saved | Feedback |
+| --- | --- | --- | --- |
+| `size.ts` | `resize(w, ratio = 4)` | `resize(w)` | Check the changed signature |
+| `page.mjs` | `resize(w, ratio)` | `resize(w, [literal])` | Review whether replacing the input was intentional |
+
+The agent receives both paths. The literal is masked. Review notes alone never force another turn. The plugin does not write the repair. [Try it without a model](docs/STRUCTURAL_GUARD.md#review-two-files)
 
 ![VCPN project loop from a passing baseline through detection, restore and recheck](docs/diagram-loop.svg)
 
@@ -32,11 +41,11 @@ VCPN sits between AI edits and Git commits. Use the **console** to recheck saved
 | Manual Git | Agent checkpoints | VCPN |
 | --- | --- | --- |
 | Record version history at commits. | Resume or restore a workspace within a supported agent. | Surface structural changes after an editor save or run trusted tests from the console. |
-| Review diffs and recover files. | Features and scope depend on the agent. | Keep an approved project goal, decisions, and findings available to supported integrations. |
+| Review diffs and recover changes. | Features and scope depend on the agent. | Restore a flagged Python function from an approved snapshot while preserving neighboring edits, and keep project decisions available to supported integrations. |
 
 ## Quickstart
 
-Download [`vcpn-0.1.0a13.dev13-py3-none-any.whl`](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev13/vcpn-0.1.0a13.dev13-py3-none-any.whl) to a dedicated folder. The [dev13 release](https://github.com/ramidarami/VCPN/releases/tag/v0.1.0a13.dev13) also offers a source ZIP and tarball. Open a terminal in the download folder. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
+Use `vcpn-0.1.0a13.dev18-py3-none-any.whl` from the candidate package and open a terminal in its folder. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
 
 ### Windows PowerShell
 
@@ -44,7 +53,7 @@ Use a PowerShell terminal where `python --version` shows Python 3.10, 3.11, or 3
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev13-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev18-py3-none-any.whl
 .\.venv\Scripts\vcpn.exe demo
 ```
 
@@ -54,7 +63,7 @@ Use a Python 3.10–3.12 installation with `venv` and `pip`. Release and IDE int
 
 ```sh
 python3 -m venv .venv
-./.venv/bin/python -m pip install --no-index --no-deps ./vcpn-0.1.0a13.dev13-py3-none-any.whl
+./.venv/bin/python -m pip install --no-index --no-deps ./vcpn-0.1.0a13.dev18-py3-none-any.whl
 ./.venv/bin/vcpn demo
 ```
 
@@ -65,6 +74,8 @@ For the console, open a reviewed project copy with `vcpn --project PATH setup` i
 ## Connect an agent
 
 If you have an older plugin, remove its hooks using its original environment first. From the new install folder on Windows, run the command for the agent you use. Codex works with Python 3.11 or 3.12 out of the box. On Python 3.10, install its optional TOML reader (`tomli`).
+
+**Upgrading** · In the previous environment, run `vcpn plugin remove --host codex` or `vcpn plugin remove --host claude-code` for each installed host. Keep the same user profile and private store. Install from the new environment using the commands below. Codex leaves an unmodified prior catalogue in place. If a catalogue has local edits, review them before proceeding. For Claude Code, keep the intended `CLAUDE_CONFIG_DIR` active during both operations. [Profile and recovery details](docs/CODEX_PLUGIN.md)
 
 ```powershell
 # Claude Code
@@ -78,7 +89,7 @@ If you have an older plugin, remove its hooks using its original environment fir
 2. Send `VCPN register: Preserve the existing public interfaces` as a separate message to register the goal and supported structure. Registration snapshots supported existing files locally, including uncommitted files. For an empty folder, approve the first reference separately.
 3. After an edit, review any feedback. With the project registered, the hook can report a changed interface and the approved signature so the agent can recheck its edit.
 
-JS/TS structural checks use the bundled parser and require Node.js 20+ on PATH. Python checks can run without Node.js. Type checking and runtime behavior require separate checks. [Codex install and removal guide](https://github.com/ramidarami/VCPN/blob/v0.1.0a13.dev13/docs/CODEX_PLUGIN.md) · [Structural Guard walkthrough](https://github.com/ramidarami/VCPN/blob/v0.1.0a13.dev13/docs/STRUCTURAL_GUARD.md)
+JS/TS structural checks use the bundled parser and require Node.js 20+ on PATH. Python checks can run without Node.js. Type checking and runtime behavior require separate checks. [Codex install and removal guide](docs/CODEX_PLUGIN.md) · [Structural Guard walkthrough](docs/STRUCTURAL_GUARD.md)
 
 ## 🔁 Different Models. One Destination.
 
@@ -92,22 +103,24 @@ Existing private console notes stay separate. In a new enrollment, the console r
 
 ## Verification
 
-| Windows check | What passed |
+| Windows candidate checks | What they cover |
 | --- | --- |
-| Python 3.10.11, 3.11.17 and 3.12.10 | **711/711** source tests per interpreter. An offline replay reproduced **394/394** stored records. This is a consistency check, not an accuracy score. |
+| Python 3.10.11, 3.11.17 and 3.12.10 | Installed wheel regression suite. Offline replay compares 394 archived records for consistency. |
 | Fresh installation | The wheel installed offline. The Shipping demo preserved the revision and passed both checks. |
-| Codex and Claude Code | Codex plugin registration and removal in a separate profile. In the Claude Code client, a valid TSX edit stayed clear, a broken signature produced feedback and the correction cleared it. |
+| Codex and Claude Code | Hook installation, feedback payloads, and removal in temporary profiles. |
 | Handoff and cleanup | Local MCP and relay checks used a disposable project. Removal restored untouched Claude settings byte for byte. Reinstalling left the project unregistered. |
 
-The client check used scripted responses on localhost. It measures feedback delivery. Model accuracy, speed and token savings remain unmeasured for this build. The [historical benchmarks](benchmarks/README.md) cover other builds.
+**What this evidence means.** The new JS/TS diagnostics were checked against saved revisions without generating new answers. This establishes which differences the plugin reports. Model repair rates, latency and token savings for this build remain unmeasured. A clean structural check leaves runtime behavior unverified.
+
+Earlier Python real-model comparisons used Codex with Qwen4 Q4 on Basalt. On nine development projects, dev7 went from 78/108 to 103/108 independent checks (+23.15 percentage points). On two unseen projects, dev9 and the Git diff control both reached 28/28. Dev9 used 17.5% fewer tokens and took 6.87 seconds longer end to end. See [conditions and limitations](benchmarks/README.md#a13-python-plugin-comparisons).
 
 <details>
 <summary><b>🔒 Safety, scope, and removal</b></summary>
 
-- **Console checks.** Local tests execute with your account permissions. Enable them only for trusted work. A snapshot restore can overwrite edits in its scope. Review the files before restoring. Structural recovery restores the whole selected file, including unrelated changes in it.
+- **Console checks.** Local tests execute with your account permissions. Enable them only for trusted work. Structural recovery can restore an eligible Python function and retain edits elsewhere in the file. The separate whole-file option still replaces all edits in that file. Neither option runs functional tests.
 - **Editor hooks.** Hooks report findings for supported files and let the agent edit. The console handles snapshot restoration separately.
 - **Disconnect one project.** With the environment active, run `vcpn disconnect` in its root to stop the service and revoke agent enrollment. This clears the enrolled goal and notes. Existing private console notes and snapshots remain.
-- **Uninstall.** Run `python -m vcpn uninstall` in the original environment and user profile to clean up this version’s managed registrations before removing the package. Restart agents. Reverse manual endpoint edits and exported configurations yourself. Direct pip removal skips cleanup.
+- **Uninstall.** Run `python -m vcpn uninstall` in the original environment and user profile. It cleans up managed integrations and removes the package. Add `--keep-package` to disconnect all managed projects and integrations and keep VCPN installed. Restart agents. Reverse manual endpoint edits and exported configurations yourself. Direct pip removal skips cleanup.
 
 [Operating boundaries](docs/SECURITY.md) · [Hyper-V isolation](docs/ISOLATION.md) · [Apache-2.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
@@ -119,12 +132,12 @@ The client check used scripted responses on localhost. It measures feedback deli
 
 **AI가 코드를 저장한 뒤, 기존 호출 규약이나 규칙이 깨졌는지 확인하세요.** 코딩 에이전트 훅은 승인한 구조와 달라진 지점을 알려줍니다. 콘솔에서는 테스트 실패를 확인하고 통과 파일로 복원한 뒤 다시 검사할 수 있습니다.
 
-1. [dev13 휠 다운로드](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev13/vcpn-0.1.0a13.dev13-py3-none-any.whl)를 눌러 새 폴더에 저장합니다. [dev13 릴리스](https://github.com/ramidarami/VCPN/releases/tag/v0.1.0a13.dev13)에서 소스 ZIP과 tar.gz도 받을 수 있습니다.
+1. 로컬 후보에 포함된 `vcpn-0.1.0a13.dev18-py3-none-any.whl`을 새 폴더에 저장합니다.
 2. 내려받은 폴더에서 PowerShell을 엽니다. `python --version`으로 3.10, 3.11, 3.12 중 하나인지 확인합니다.
 
    ```powershell
    python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev13-py3-none-any.whl
+   .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev18-py3-none-any.whl
    .\.venv\Scripts\vcpn.exe demo
    ```
 
@@ -133,9 +146,13 @@ The client check used scripted responses on localhost. It measures feedback deli
 
 등록하기 전에는 프로젝트 콘솔을 종료하세요. 기존 버전의 훅은 이전 설치 환경에서 먼저 제거하세요. 새로 등록하면 콘솔과 에이전트가 목표·결정·다음 작업을 함께 읽습니다. 등록 전에 작성한 개인 메모는 분리해 둡니다.
 
-활성화한 가상환경에서 `vcpn disconnect`를 실행하면 현재 폴더의 에이전트 등록과 공유 메모가 해제됩니다. 설치한 환경과 사용자 프로필에서 `python -m vcpn uninstall`을 실행하면 이 버전의 관리형 연결과 패키지가 제거됩니다. 백업은 남습니다. 수동으로 입력한 주소와 내보낸 설정은 직접 정리하세요.
+교체 설치 시에는 이전 환경에서 등록한 도구에 맞춰 `vcpn plugin remove --host codex` 또는 `vcpn plugin remove --host claude-code`를 실행하고, 새 환경에서 설치합니다. 동일한 사용자 프로필과 저장소를 유지하세요. Codex의 기존 카탈로그는 보존됩니다. Claude Code의 사용자 지정 프로필은 제거와 설치 모두 같은 `CLAUDE_CONFIG_DIR`을 사용하세요.
 
-JavaScript와 TypeScript 구조 검사에는 Node.js 20 이상이 필요합니다. 구조 복구는 선택한 파일 전체를 덮어쓰므로 같은 파일에 다른 수정이 있는지 먼저 확인하세요. Windows의 실제 Claude Code에서 정상 TSX 저장, 시그니처 위반 알림, 수정 후 경고 해제와 훅 제거를 확인했습니다. 응답을 미리 정해 둔 연동 검사이며 모델의 수복 성능은 측정하지 않았습니다.
+설치한 환경과 사용자 프로필에서 `python -m vcpn uninstall`을 실행하면 관리형 연결과 패키지가 제거됩니다. `--keep-package`를 붙이면 관리형 설정과 연결만 정리합니다. 현재 프로젝트만 해제하려면 해당 폴더에서 `vcpn disconnect`를 실행하세요. 백업은 남습니다. 수동으로 입력한 주소와 내보낸 설정은 직접 정리하세요.
 
-[한국어 콘솔 안내](docs/CONSOLE_KO.md) · [Codex 한국어 시작 안내](https://github.com/ramidarami/VCPN/blob/v0.1.0a13.dev13/docs/CODEX_PLUGIN.md#한국어로-시작하기) · [캡슐 진행 화면](docs/board-ko.png)
+JavaScript와 TypeScript 구조 검사에는 Node.js 20 이상이 필요합니다. [두 파일 실습](docs/STRUCTURAL_GUARD.md#review-two-files)에서 테스트와 모델 없이 선언과 호출부가 함께 표시되는지 확인할 수 있습니다. 입력을 상수로 바꾼 경우와 비교 경계 변경은 검토 의견으로 전달합니다. 의도된 수정이라면 유지하세요. 이번 후보는 저장된 코드로 진단을 확인했습니다. 실모델 수복률과 시간·토큰 절감은 미측정입니다.
+
+콘솔에 **이 함수만 복구**가 표시되면 해당 Python 함수만 승인본으로 되돌리고 같은 파일의 다른 편집은 보존합니다. 파일 복구를 선택하면 파일 전체가 교체됩니다.
+
+[한국어 콘솔 안내](docs/CONSOLE_KO.md) · [Codex 한국어 시작 안내](docs/CODEX_PLUGIN.md#한국어로-시작하기) · [캡슐 진행 화면](docs/board-ko.png)
 

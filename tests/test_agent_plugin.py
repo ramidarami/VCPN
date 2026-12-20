@@ -503,6 +503,83 @@ class PreserveObservations(Workspace):
 
 
 class Installation(Workspace):
+    def previous_catalogue(self,version=None):
+        dest=self.home/'codex-marketplace'
+        old=plugin.catalogue(python=self.base/'prior env'/'python.exe',version=version)
+        for name,data in old.items():
+            path=dest/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(data)
+        return dest,old
+
+    def test_removed_version_is_preserved_on_upgrade_and_reconnect(self):
+        legacy,original=self.previous_catalogue('0.1.0a13.dev13')
+        with patch.object(plugin,'_codex',side_effect=['{"marketplaces":[]}', '', '']) as cli:
+            plugin.manage(True)
+        alt=Path(cli.call_args_list[1].args[2])
+        self.assertNotEqual(alt,legacy)
+        self.assertEqual(alt.parent,self.home)
+        for name,data in plugin.catalogue().items():
+            self.assertEqual((alt/name).read_bytes(),data)
+        listing=json.dumps({'marketplaces':[{'name':plugin.MARKET,'root':str(alt)}]})
+        installed=json.dumps(dict(installed=[dict(marketplaceName=plugin.MARKET,pluginId=plugin.ID,
+                        version=__version__,source=dict(path=str(alt/'plugins/vcpn')))]))
+        with patch.object(plugin,'_codex',side_effect=[listing,installed,listing,installed,'','']) as cli:
+            plugin.manage(True)
+            plugin.manage(False)
+            self.assertEqual(cli.call_count,6)
+        self.assertFalse(plugin.pending_hooks())
+        for name,data in original.items():
+            self.assertEqual((legacy/name).read_bytes(),data)
+
+    def test_moved_python_keeps_old_catalogue_and_refuses_edited_copy(self):
+        legacy,original=self.previous_catalogue()
+        with patch.object(plugin,'_codex',side_effect=['{"marketplaces":[]}', '', ValueError('host rejected'), '']) as cli:
+            with self.assertRaisesRegex(ValueError,'host rejected'):
+                plugin.manage(True)
+        self.assertFalse(plugin.pending_hooks())
+        alt=Path(cli.call_args_list[1].args[2])
+        path=alt/'plugins/vcpn/hooks/hooks.json'
+        path.write_bytes(b'local change')
+        with patch.object(plugin,'_codex',return_value='{"marketplaces":[]}') as cli:
+            with self.assertRaises(ValueError):
+                plugin.manage(True)
+            cli.assert_called_once()
+        self.assertEqual(path.read_bytes(),b'local change')
+        self.assertEqual((legacy/'plugins/vcpn/hooks/hooks.json').read_bytes(),original['plugins/vcpn/hooks/hooks.json'])
+
+    def test_existing_user_edits_are_never_migrated_silently(self):
+        legacy,original=self.previous_catalogue()
+        for name,data in original.items():
+            with self.subTest(name=name),patch.object(plugin,'_codex',return_value='{"marketplaces":[]}') as cli:
+                path=legacy/name
+                path.write_bytes(data+b' ')
+                with self.assertRaises(ValueError):
+                    plugin.manage(True)
+                cli.assert_called_once()
+                self.assertEqual(path.read_bytes(),data+b' ')
+                path.write_bytes(data)
+        self.assertEqual(list(self.home.iterdir()),[legacy])
+
+    def test_active_previous_catalogue_requires_original_environment(self):
+        legacy,_=self.previous_catalogue()
+        listing=json.dumps({'marketplaces':[{'name':plugin.MARKET,'root':str(legacy)}]})
+        with patch.object(plugin,'_codex',return_value=listing) as cli:
+            with self.assertRaises(ValueError):
+                plugin.manage(True)
+            cli.assert_called_once()
+        self.assertFalse(plugin.pending_hooks())
+
+    def test_failed_marketplace_registration_does_not_leave_receipt(self):
+        self.previous_catalogue()
+        with patch.object(plugin,'_codex',side_effect=['{"marketplaces":[]}', ValueError('market rejected')]):
+            with self.assertRaisesRegex(ValueError,'market rejected'):
+                plugin.manage(True)
+        self.assertEqual(plugin.pending_hooks(),[])
+        with patch.object(plugin,'_codex',side_effect=['{"marketplaces":[]}', '', '']):
+            plugin.manage(True)
+        self.assertEqual(len(plugin.pending_hooks()),1)
+
     def test_export_matches_manifest_and_pinned_executable(self):
         dest=plugin.export(self.base/'new'/'catalogue')
         files=plugin.catalogue()

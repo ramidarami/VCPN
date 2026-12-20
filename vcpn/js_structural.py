@@ -69,7 +69,8 @@ def declarations(path, parsed, declaration):
     if 'syntax' in parsed:
         raise SyntaxError('Invalid JavaScript or TypeScript syntax.', (path, parsed['syntax'], 1, ''))
     symbols = {
-        name: [declaration(tuple(row['signature']), row['stub'], row['line'], frozenset(row['calls']))
+        name: [declaration(tuple(row['signature']), row['stub'], row['line'], frozenset(row['calls']),
+                           tuple(row['forwarding']), tuple(row['boundaries']))
                for row in entries]
         for name, entries in parsed['symbols'].items()
     }
@@ -78,6 +79,93 @@ def declarations(path, parsed, declaration):
 
 def format_declaration(name, signature):
     return signature[2]
+
+
+def _matched_calls(before, after):
+    if not before or not after:
+        return
+    old_sites = {item['name']: item for item in before[1]}
+    retained = set(before[0]).intersection(after[0])
+    for site in after[1]:
+        name = site['name']
+        prior = old_sites.get(name)
+        if not prior or prior['target'] != site['target']:
+            continue
+        old, new = prior['args'], site['args']
+        if None in old or len(set(old)) != len(old):
+            continue
+        yield name, site['line'], old, new, retained
+
+
+def forwarding_losses(before, after):
+    """Only report a unique deletion of one or more still available parameters."""
+    for name, line, old, new, retained in _matched_calls(before, after):
+        if None in new or len(old) <= len(new):
+            continue
+        removed = set(old) - set(new)
+        if not removed.issubset(retained):
+            continue
+        if [arg for arg in old if arg not in removed] != new:
+            continue
+        yield dict(line=line, approved_call=f"{name}({', '.join(old)})",
+                   current_call=f"{name}({', '.join(new)})")
+
+
+def review_changes(before, after):
+    """Advisory only. A constant or an inclusive boundary can be intentional."""
+    for name, line, old, new, retained in _matched_calls(before.forwarding, after.forwarding):
+        if len(old) != len(new) or None not in new:
+            continue
+        if not all(a in retained if b is None else a == b for a, b in zip(old, new)):
+            continue
+        masked = ', '.join(arg if arg is not None else '[literal]' for arg in new)
+        yield dict(code='argument_review', line=line, approved_call=f"{name}({', '.join(old)})",
+                   current_call=f'{name}({masked})')
+    previous = {(a, b): op for a, b, op, _ in before.boundaries}
+    for a, b, op, line in after.boundaries:
+        old = previous.get((a, b))
+        if old and old != op and old[0] == op[0]:
+            yield dict(code='boundary_review', line=line, approved=f'{a} {old} {b}', current=f'{a} {op} {b}')
+
+
+def _member_changes(before, after):
+    old_names = {row[0] for row in before}
+    preserved = [row for row in after if row[0] in old_names] == before
+    return preserved, [row for row in after if row[0] not in old_names]
+
+
+def _optional_extension(before, after):
+    if before == after:
+        return True, []
+    if before is None or after is None or before[0] != after[0]:
+        return False, []
+    bindings_preserved, new_bindings = _member_changes(before[1], after[1])
+    old_types, new_types = before[2], after[2]
+    if old_types is None:
+        safe = [row[0] for row in new_bindings if row[2] == 'default']
+        return bindings_preserved and len(safe) == len(new_bindings), safe
+    types_preserved, added_types = _member_changes(old_types, new_types)
+    optional = {row[0] for row in new_types if row[2]}
+    unsafe = {row[0] for row in new_bindings if row[0] not in optional or not row[2]}
+    safe = ({row[0] for row in new_bindings} | {row[0] for row in added_types if row[2]}) - unsafe
+    compatible = bindings_preserved and types_preserved and not unsafe and all(row[2] for row in added_types)
+    return compatible, sorted(safe)
+
+
+def contract_change(before, after):
+    """Return whether the callable changed incompatibly, and proven additive option keys."""
+    if before[:2] == after[:2]:
+        return False, []
+    if before[0] != after[0] or not before[3] or not after[3]:
+        return True, []
+    old_envelope, old_options = before[3]
+    new_envelope, new_options = after[3]
+    if len(old_options) != len(new_options):
+        return True, []
+    changes = [_optional_extension(old, new) for old, new in zip(old_options, new_options)]
+    keys = sorted({name for _, names in changes for name in names})
+    compatible = old_envelope == new_envelope and all(intact for intact, _ in changes) and bool(keys)
+    return not compatible, keys
 
 
 def symbol_names_many(files):

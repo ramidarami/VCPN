@@ -77,6 +77,117 @@ function isStub(body) {
     /\b(?:todo|not implemented)\b/i.test(message.value);
 }
 
+function optionMembers(nodes, nodeType, optional) {
+  const members = [];
+  const keys = new Set();
+  for (const node of nodes) {
+    const name = !node.computed && nameOf(node.key);
+    if (node.type !== nodeType || !name || keys.has(name)) return null;
+    keys.add(name);
+    members.push([name, digest(node), optional(node)]);
+  }
+  return members;
+}
+
+function optionShape(param) {
+  const assigned = param.type === 'AssignmentPattern';
+  const pattern = assigned ? param.left : param;
+  if (pattern.type !== 'ObjectPattern') return null;
+  const bindings = optionMembers(pattern.properties, 'ObjectProperty', ({ value }) => {
+    if (value.type === 'Identifier') return 'bare';
+    const literal = value.type === 'AssignmentPattern' && value.right.type;
+    return ['BooleanLiteral', 'NumericLiteral', 'StringLiteral', 'NullLiteral'].includes(literal) &&
+      value.left.type === 'Identifier' ? 'default' : null;
+  });
+  if (!bindings) return null;
+
+  const annotation = pattern.typeAnnotation;
+  let normalized = { ...pattern, properties: [] };
+  let types = null;
+  if (annotation) {
+    const object = annotation.typeAnnotation;
+    if (object.type !== 'TSTypeLiteral') return null;
+    types = optionMembers(object.members, 'TSPropertySignature', node => node.optional === true);
+    if (!types) return null;
+    normalized = { ...normalized, typeAnnotation: { ...annotation, typeAnnotation: { ...object, members: [] } } };
+  }
+  const shell = assigned ? { ...param, left: normalized } : normalized;
+  return { shell, metadata: [digest(shell), bindings, types] };
+}
+
+// Track direct calls without resolving imports or exposing literals and expressions.
+function parameterNames(pattern, names) {
+  if (!pattern) return;
+  if (pattern.type === 'Identifier') names.add(pattern.name);
+  if (pattern.type === 'AssignmentPattern') parameterNames(pattern.left, names);
+  if (pattern.type === 'RestElement') parameterNames(pattern.argument, names);
+  if (pattern.type === 'ArrayPattern') {
+    for (const item of pattern.elements) parameterNames(item, names);
+  }
+  if (pattern.type === 'ObjectPattern') {
+    for (const item of pattern.properties) parameterNames(item.value ?? item.argument, names);
+  }
+}
+
+function forwardedCalls(params, body, targets) {
+  if (!body || !targets.size) return [];
+  const inputs = new Set();
+  for (const param of params) parameterNames(param, inputs);
+  if (!inputs.size) return [];
+  const local = new Set();
+  const sites = new Map();
+  for (const part of walk(body)) {
+    // A nested callback can close over its owner's parameters. Abstain when
+    // a binding anywhere inside could shadow the target or forwarded name.
+    if (part.id) parameterNames(part.id, local);
+    if (part.type === 'CatchClause') parameterNames(part.param, local);
+    for (const param of part.params ?? []) parameterNames(param, local);
+    if (part.type !== 'CallExpression' && part.type !== 'OptionalCallExpression') continue;
+    if (part.callee.type !== 'Identifier' || !targets.has(part.callee.name)) continue;
+    const name = part.callee.name;
+    const simple = part.type === 'CallExpression' && part.arguments.every(
+      arg => arg.type === 'Identifier' ? !sensitive.test(arg.name) :
+        ['StringLiteral', 'NumericLiteral', 'BooleanLiteral', 'NullLiteral'].includes(arg.type));
+    sites.set(name, simple && !sites.has(name) ? part : null);
+  }
+  const result = [];
+  const visible = [...inputs].filter(name => !local.has(name) && !sensitive.test(name));
+  for (const [name, call] of sites) {
+    if (!call || sensitive.test(name) || inputs.has(name) || local.has(name)) continue;
+    result.push({ name, target: targets.get(name), line: call.loc.start.line,
+      // Keep only the presence of a literal. Never send the value to a client.
+      args: call.arguments.map(arg => arg.type === 'Identifier' ? arg.name : null) });
+  }
+  return result.length ? [visible, result] : [];
+}
+
+// Compare only simple named operands. Repeated pairs and nested scopes are
+// ambiguous. Do not evaluate properties or include computed names or values.
+function boundaries(body) {
+  const pairs = new Map();
+  function operand(node) {
+    if (node.type === 'Identifier') return node.name;
+    if (node.type === 'MemberExpression' && !node.computed &&
+        node.object.type === 'Identifier' && node.property.type === 'Identifier') {
+      return node.object.name + '.' + node.property.name;
+    }
+  }
+  function visit(node) {
+    if (!node || functions.has(node.type) || node.type === 'ObjectMethod' ||
+        node.type === 'ClassDeclaration' || node.type === 'ClassExpression') return;
+    if (node.type === 'BinaryExpression' && ['<', '<=', '>', '>='].includes(node.operator)) {
+      const left = operand(node.left), right = operand(node.right);
+      if (left && right && left !== right && !sensitive.test(left) && !sensitive.test(right)) {
+        const key = left + ' ' + right;
+        pairs.set(key, pairs.has(key) ? null : [left, right, node.operator, node.loc.start.line]);
+      }
+    }
+    for (const child of children(node)) visit(child);
+  }
+  visit(body);
+  return [...pairs.values()].filter(Boolean);
+}
+
 function describe({ path, text, allowed, needCalls }) {
   const ts = /\.(?:ts|tsx|mts|cts)$/i.test(path);
   const plugins = [];
@@ -183,6 +294,17 @@ function describe({ path, text, allowed, needCalls }) {
   }
   for (const top of file.program.body) collect(top);
 
+  const targets = new Map();
+  for (const top of file.program.body) {
+    if (top.type !== 'ImportDeclaration' || top.importKind === 'type') continue;
+    for (const spec of top.specifiers) {
+      if (spec.importKind !== 'type') targets.set(spec.local.name, digest([top.source, spec]));
+    }
+  }
+  for (const [local, , kind] of rows) {
+    if (kind === 'FunctionDef' || kind === 'ArrowFunction') targets.set(local, 'module');
+  }
+
   function addImport(source) {
     if (source?.type !== 'StringLiteral') return;
     const root = source.value.replace(/^node:/, '').split('/')[0];
@@ -202,11 +324,17 @@ function describe({ path, text, allowed, needCalls }) {
     const { body, params, typeParameters, returnType, ...surface } = node;
     let display = 'class ' + name;
     let signature = owner;
+    let optionContract = null;
     const calls = new Set();
     if (kind === 'ReExport' || kind === 'TypeDef') {
       display = (kind === 'ReExport' ? 'export ' : 'type ') + name;
     } else if (kind !== 'ClassDef') {
       signature = { owner, surface, params, typeParameters, returnType };
+      const options = params.map(optionShape);
+      if (options.some(Boolean)) {
+        const envelope = { ...signature, params: params.map((param, i) => options[i]?.shell ?? param) };
+        optionContract = [digest([exports, envelope]), options.map(option => option?.metadata ?? null)];
+      }
       const short = name.split('.').at(-1);
       const prefix = (node.async ? 'async ' : '') + (kind === 'FunctionDef' ? 'function ' : '');
       const typedReturn = returnType ? ': ' + preview(returnType.typeAnnotation) : '';
@@ -225,7 +353,9 @@ function describe({ path, text, allowed, needCalls }) {
       }
     }
     (symbols[name] ??= []).push({
-      signature: [kind, digest([exports, signature]), display.slice(0, 700)],
+      signature: [kind, digest([exports, signature]), display.slice(0, 700), optionContract],
+      forwarding: functions.has(node.type) ? forwardedCalls(params, body, targets) : [],
+      boundaries: functions.has(node.type) ? boundaries(body) : [],
       stub: functions.has(node.type) && isStub(body), line: node.loc.start.line, calls: [...calls],
     });
   }

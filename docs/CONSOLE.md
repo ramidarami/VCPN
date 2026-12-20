@@ -19,10 +19,11 @@ Install the release wheel in a dedicated environment and run `vcpn setup` from t
 - For a coding app, reopen the same folder and paste the request from **Overview**. User registrations share check counts. Folder-specific connections take precedence. The console separates registration from calls in this workspace.
 - For a different chat client, use advanced connections under Tools. Manual endpoint changes in that app must be reversed there.
 Run `python -m vcpn uninstall` in the original environment and user profile to clean up native registrations and remove the package. On Windows this command waits for the result.
+Add `--keep-package` to clean up all managed project connections and host settings while leaving the package installed.
 
 The wizard supports user settings for Codex, Claude Code, Cursor and OpenCode V2. A profile alone does not prove an app is installed. Existing Codex TOML needs Python 3.11+ or tomli. API discovery checks loopback ports 11434, 11466, 11467, 8080 and 1234, local OLLAMA_HOST, saved origins and supported Strata launch profiles. Protected engines require a separate session key. After a restart, confirm the endpoint again. Approving a new local engine can turn on automatic context and saved diagnostics. Check the sharing controls before sending a prompt.
 
-The default private store for this version is `~/.vcpn-user-a13-dev13`. Do not reuse an older version's store. If overriding VCPN_HOME, use the same location in the console and the MCP host. Keep the store private. It contains configuration backups. A project disconnect leaves your user links available elsewhere. The all-projects command also removes those links.
+The default private store is `~/.vcpn-user-a13-dev13`, shared by builds in this series. To evaluate builds separately, use a dedicated absolute `VCPN_HOME` and a separate agent profile. Keep that location consistent for the console, MCP host and cleanup. The store contains configuration backups. A project disconnect leaves your user links available elsewhere. The all-projects command also removes those links.
 
 Run `vcpn setup` in the project root, or run `vcpn --project PATH setup` from elsewhere. Choose a local working copy without secrets. The wizard looks for tests, supported agents and local engines. Test execution and automatic rollback start disabled. No engine receives context before your approval.
 

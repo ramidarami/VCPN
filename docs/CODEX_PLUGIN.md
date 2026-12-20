@@ -1,5 +1,13 @@
 # VCPN for local Codex sessions
 
+## Switching environments
+
+Remove the integration with the old environment and profile first. After removal, an unchanged generated catalogue can remain in the private store. VCPN verifies its contents before creating a separate catalogue for a different build or Python path. A live registration, conflicting profile or locally modified catalogue needs review. Do not delete the private store to force an upgrade.
+
+Claude Code user hooks follow the absolute local directory in `CLAUDE_CONFIG_DIR` if supplied. If you also specify `VCPN_CLAUDE_SETTINGS`, it must match the settings file in that directory. Project scope targets the selected project's settings and must be separate from the user profile. Use the same profile and scope to remove hooks. Shell edits can escape the editor hook until the next prompt. Review the workspace and refresh the approved baseline in the console after accepting new files.
+
+기존 환경과 프로필에서 먼저 연동을 제거하세요. Codex 카탈로그에 수동 편집이 있다면 설치가 중단됩니다. 이전 설정과 스냅샷이 있는 비공개 저장소는 보존하세요. Claude Code 프로필을 지정할 때는 로컬 절대 경로를 사용합니다. 셸에서 수정한 내용은 다음 요청에서 감지될 수 있습니다. 새 파일을 보호하려면 검토 후 콘솔에서 기준을 갱신하세요.
+
 For supported Python expressions, VCPN can show a comparison of the approved
 return and the current return. A difference is a reason to review an edit.
 Keep intentional changes and check their callers.
@@ -49,14 +57,14 @@ direct call names, without resolving imports or runtime bindings. If another
 edit leaves the same findings open, the warning remains visible and the stop
 hook does not force a repeated prompt. Normal editing remains available.
 
-**Preview 0.1.0a13.dev13.** Use a dedicated Python project copy with backups. A compatible Codex installation must offer local marketplaces, skills, hooks and stdio MCP. This preview targets local sessions on Windows with PowerShell. Other clients need their own lifecycle adapters. A read-only MCP connection on its own only answers queries.
+**Preview 0.1.0a13.dev18.** Use a dedicated Python project copy with backups. A compatible Codex installation must offer local marketplaces, skills, hooks and stdio MCP. This preview targets local sessions on Windows with PowerShell. Other clients need their own lifecycle adapters. A read-only MCP connection on its own only answers queries.
 
 ## Install
 
 Use Python 3.10–3.12 and a new virtual environment outside the project. Run these commands in the directory containing the preview wheel with the environment active.
 
 ```text
-python -I -m pip install --no-index --no-deps vcpn-0.1.0a13.dev13-py3-none-any.whl
+python -I -m pip install --no-index --no-deps vcpn-0.1.0a13.dev18-py3-none-any.whl
 vcpn plugin install
 ```
 
@@ -78,7 +86,7 @@ VCPN checks supported Python and JS/TS declarations, empty implementations, remo
 
 ## Disconnect and remove
 
-For a full cleanup run `python -m vcpn uninstall` from your original environment with the same user profile. To remove only the integration, in each enrolled root run `vcpn plugin disconnect`. Run `vcpn plugin remove` from the same environment and Codex profile. Restart active sessions. Only then remove this preview environment if desired. Private snapshots, settings, local catalogue and any host trust records can remain. Never delete a shared environment. Removing the plugin alone cannot retract information already sent to the host.
+Run `python -m vcpn uninstall` from the original environment with the same user profile. Add `--keep-package` to disconnect all managed projects and remove managed hooks while keeping the package installed. Restart active sessions. Private snapshots, settings, the local catalogue and host trust records can remain. Never delete a shared environment. Removing the plugin cannot retract information already sent to the host.
 
 ## 한국어로 시작하기
 

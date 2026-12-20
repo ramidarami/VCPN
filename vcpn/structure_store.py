@@ -1,14 +1,59 @@
 """An explicitly accepted reference, independent of test receipts and capsule progress."""
+import ast
+from collections import Counter
+import io
 import json
 import os
 from pathlib import PurePosixPath
 import tempfile
+import tokenize
 from . import core, structural, watch_checks
 from .watch_store import _valid, _writer, capsule_key
 
 
 def _seal(store, rev, key, policy):
     return core.digest(core.canon([1, store.identity, rev, key, policy]))
+
+
+def _restore_owner(code, label):
+    """Resolve the function internally, keeping the full caller → callee finding."""
+    if code in ('missing_call', 'forbidden_call'):
+        label, _, callee = label.partition(' → ')
+        if not all(part.isidentifier() for part in callee.split('.')):
+            return None
+    elif code not in ('signature', 'stub'):
+        return None
+    return label if label.isidentifier() else None
+
+
+def _functions(path, raw):
+    """Only unambiguous, undecorated, top-level Python functions in a valid file."""
+    tree = ast.parse(raw, filename=path)
+    compile(tree, path, 'exec', dont_inherit=True)
+    declarations = [node for node in tree.body if isinstance(node, structural.DECL)]
+    counts = Counter(node.name for node in declarations)
+    return {node.name: (node.lineno - 1, node.end_lineno) for node in declarations
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and not node.decorator_list and counts[node.name] == 1}
+
+
+def _replace_function(path, current, approved, symbol):
+    start, end = _functions(path, current)[symbol]
+    saved_start, saved_end = _functions(path, approved)[symbol]
+    encoding, _ = tokenize.detect_encoding(io.BytesIO(current).readline)
+    approved_encoding, _ = tokenize.detect_encoding(io.BytesIO(approved).readline)
+    if encoding != approved_encoding or b'\r' in current.replace(b'\r\n', b'') or b'\r' in approved.replace(b'\r\n', b''):
+        raise ValueError('Incompatible source encoding or line endings.')
+    bom = b'\xef\xbb\xbf' if encoding == 'utf-8-sig' else b''
+    lines = current.removeprefix(bom).splitlines(keepends=True)
+    saved_lines = approved.removeprefix(bom).splitlines(keepends=True)
+    ending = b'\r\n' if lines[start].endswith(b'\r\n') else b'\n'
+    replacement = ending.join(line.rstrip(b'\r\n') for line in saved_lines[saved_start:saved_end])
+    if lines[end - 1].endswith(b'\n'):
+        replacement += ending
+    changed = bom + b''.join(lines[:start]) + replacement + b''.join(lines[end:])
+    _functions(path, changed)
+    return changed
 
 
 def _write_file(store, name, current, content):
@@ -109,16 +154,17 @@ class Reference:
         self.contract = self.seal = self.key = None
         self.result = dict(state='off')
 
-    def inspect(self, source):
+    def inspect(self, source, *, js_advice=None):
         if not self.contract:
             return
         self.result = dict(state='unavailable')
         if capsule_key(self.store.root) != self.key:
             self.result = dict(state='stale')
             return
-        summary = self.contract.compare(source)
+        summary = self.contract.compare(source, js_advice=js_advice)
         targets = self._targets(summary)
         self.result = dict(**summary, files=len(self.contract.base), targets=targets,
+                           symbol_targets=self._symbol_targets(summary, source, targets),
                            revision=core.revision(source), baseline=core.digest(core.canon(self.contract.hashes)))
 
     def _targets(self, summary):
@@ -135,7 +181,33 @@ class Reference:
                 result.append(path)
         return result
 
-    def restore(self, source, name):
+    def _symbol_targets(self, summary, source, targets):
+        eligible = {}
+        for issue in summary['issues']:
+            path = issue['path']
+            if path in targets and path in source and structural.python_file(path):
+                owner = _restore_owner(issue['code'], issue['symbol'])
+                if owner is not None:
+                    eligible.setdefault(path, set()).add(owner)
+        result = {}
+        for path, names in eligible.items():
+            try:
+                current = _functions(path, source[path])
+            except structural.PARSE_ERRORS:
+                continue
+            approved = self.contract.base[path][0]
+            symbols = []
+            for name in sorted(names & current.keys()):
+                declarations = approved.get(name, ())
+                if len(declarations) == 1:
+                    kind, decorators, *_ = declarations[0].signature
+                    if kind in ('FunctionDef', 'AsyncFunctionDef') and not decorators:
+                        symbols.append(name)
+            if symbols:
+                result[path] = symbols
+        return result
+
+    def restore(self, source, name, *, symbol=None):
         result = self.result
         if (not self.contract or name not in result.get('targets', ())
                 or core.revision(source) != result.get('revision')):
@@ -146,6 +218,20 @@ class Reference:
             files = self._files(db)
             if core.revision(files) != result['baseline'] or self.store.scan() != source:
                 raise ValueError('Source or reference changed.')
+            content = files[name]
+            if symbol is not None:
+                if symbol not in result.get('symbol_targets', {}).get(name, ()):
+                    raise ValueError('No current structural restore for this function.')
+                content = _replace_function(name, source[name], content, symbol)
+                def findings(issues):
+                    return Counter((x['path'], x['symbol'], x['code'], x['level']) for x in issues)
+                def has_target(findings):
+                    return any(path == name and _restore_owner(code, label) == symbol
+                               for path, label, code, _ in findings)
+                before = findings(result['issues'])
+                after = findings(self.contract.compare({**source, name:content})['issues'])
+                if after - before or not has_target(before) or has_target(after):
+                    raise ValueError('Function restore does not safely resolve a current finding.')
             # Durably save the immediately preceding file, even if the process dies during replacement.
             db.execute('CREATE TABLE IF NOT EXISTS structure_backup(id INTEGER PRIMARY KEY, seal TEXT, rev TEXT, path TEXT, content BLOB)')
             db.execute('INSERT OR REPLACE INTO structure_backup VALUES(1,?,?,?,?)',
@@ -155,9 +241,9 @@ class Reference:
             self._require(db)
             if capsule_key(self.store.root) != self.key:
                 raise ValueError('Capsule changed.')
-            _write_file(self.store, name, source, files[name])
+            _write_file(self.store, name, source, content)
             actual = self.store.scan()
-            if actual != {**source, name:files[name]} or capsule_key(self.store.root) != self.key:
+            if actual != {**source, name:content} or capsule_key(self.store.root) != self.key:
                 raise ValueError('Concurrent change. Review the current files.')
         self.inspect(actual)
         return actual

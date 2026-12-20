@@ -341,5 +341,87 @@ class MultiHostPluginTests(unittest.TestCase):
                 self.assertIn('vcpn_guard', m_cfg['mcpServers'])
 
 
+class ClaudeProfileTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.home = self.root / 'owner'
+        self.default = self.home / '.claude' / 'settings.json'
+        self.profile = self.root / '작업 profile'
+        self.settings = self.profile / 'settings.json'
+        self.project = self.root / 'project'
+        self.project.mkdir()
+        self.profile.mkdir()
+        self.default.parent.mkdir(parents=True)
+        self.default.write_bytes(b'{"theme": "default"}')
+        self.original = b'\xef\xbb\xbf{ "theme": "dark", "hooks": {} }\r\n'
+        self.settings.write_bytes(self.original)
+        env = patch.dict(os.environ, VCPN_HOME=str(self.root / 'private'),
+                         CLAUDE_CONFIG_DIR=str(self.profile))
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop('VCPN_CLAUDE_SETTINGS', None)
+        home = patch.object(Path, 'home', return_value=self.home)
+        home.start()
+        self.addCleanup(home.stop)
+
+    def test_user_config_directory_install_and_remove(self):
+        plugin.manage_claude(True)
+        data = json.loads(self.settings.read_bytes())
+        self.assertEqual(set(data['hooks']), set(plugin.CLAUDE_EVENTS))
+        self.assertEqual(self.default.read_bytes(), b'{"theme": "default"}')
+        plugin.manage_claude(False)
+        self.assertEqual(self.settings.read_bytes(), self.original)
+        self.assertEqual(plugin.pending_hooks(), [])
+
+    def test_project_cli_never_redirects_to_user_override(self):
+        os.environ['VCPN_CLAUDE_SETTINGS'] = str(self.settings)
+        target = self.project / '.claude' / 'settings.json'
+        for op in ('install', 'remove'):
+            args = cli.build_parser().parse_args(['--project', str(self.project), 'plugin', op,
+                                                 '--host', 'claude-code', '--scope', 'project'])
+            self.assertEqual(plugin.execute(args), 0)
+            self.assertEqual(target.is_file(), op == 'install')
+            self.assertEqual(self.settings.read_bytes(), self.original)
+            self.assertEqual(self.default.read_bytes(), b'{"theme": "default"}')
+
+    def test_uninstall_follows_recorded_targets_after_switching_profiles(self):
+        plugin.manage_claude(True)
+        os.environ['CLAUDE_CONFIG_DIR'] = str(self.root / 'second')
+        other = self.root / 'second' / 'settings.json'
+        plugin.manage_claude(True)
+        self.assertEqual(len(plugin.pending_hooks()), 2)
+        del os.environ['CLAUDE_CONFIG_DIR']
+        plugin.remove_managed()
+        self.assertFalse(other.exists())
+        self.assertEqual(self.settings.read_bytes(), self.original)
+        self.assertEqual(self.default.read_bytes(), b'{"theme": "default"}')
+        self.assertEqual(plugin.pending_hooks(), [])
+
+    def test_ambiguous_user_target_fails_before_writing(self):
+        for values in [
+                {'CLAUDE_CONFIG_DIR': 'relative'},
+                {'CLAUDE_CONFIG_DIR': str(self.profile / '..' / 'other')},
+                {'VCPN_CLAUDE_SETTINGS': 'relative.json'},
+                {'VCPN_CLAUDE_SETTINGS': str(self.default)}]:
+            with self.subTest(values=values), patch.dict(os.environ, values):
+                with self.assertRaises(ValueError):
+                    plugin.manage_claude(True)
+        self.assertEqual(self.settings.read_bytes(), self.original)
+        self.assertEqual(self.default.read_bytes(), b'{"theme": "default"}')
+        self.assertEqual(plugin.pending_hooks(), [])
+
+    def test_project_cannot_be_user_profile_or_missing_directory(self):
+        os.environ['CLAUDE_CONFIG_DIR'] = str(self.project / '.claude')
+        for path in (self.home, self.project, self.root / 'missing'):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                plugin.manage_claude(True, scope='project', project=path)
+        self.assertFalse((self.root / 'missing').exists())
+        self.assertFalse((self.project / '.claude').exists())
+        self.assertEqual(self.default.read_bytes(), b'{"theme": "default"}')
+        self.assertEqual(plugin.pending_hooks(), [])
+
+
 if __name__ == '__main__':
     unittest.main()

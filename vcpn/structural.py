@@ -58,6 +58,8 @@ class Declaration:
     stub: bool
     line: int
     calls: frozenset
+    forwarding: tuple = ()
+    boundaries: tuple = ()
 
 
 def _index(path, content, allowed, need_calls):
@@ -251,7 +253,7 @@ class Contract:
                                 entries[0].line if entries else None))
         return out
 
-    def compare(self, source):
+    def compare(self, source, *, js_advice=None):
         issues = []
         changed = sorted(path for path in set(source) | self.hashes.keys()
                          if path not in source or core.digest(source[path]) != self.hashes.get(path))
@@ -259,9 +261,9 @@ class Contract:
             js = self._js_index({path: source[path] for path in changed if path in source})
         except js_structural.ParserUnavailable:
             js = {}
-        def issue(code, symbol='', line=None, *, explicit=True):
+        def issue(code, symbol='', line=None, *, explicit=True, **details):
             issues.append(dict(code=code, path=path, symbol=symbol, line=line,
-                               level='violation' if explicit or self.rules['lock'] else 'review'))
+                               level='violation' if explicit or self.rules['lock'] else 'review', **details))
         for path in changed:
             if self.scope and path not in self.scope:
                 issue('scope')
@@ -303,9 +305,20 @@ class Contract:
                 elif len(newer) > len(entries):
                     issue('signature', name, newer[-1].line, explicit=False)
                 for before, after in zip(entries, newer):
-                    old_signature = before.signature[:2] if js_file(path) else before.signature
-                    new_signature = after.signature[:2] if js_file(path) else after.signature
-                    if old_signature != new_signature:
+                    if js_file(path):
+                        broken, options = js_structural.contract_change(before.signature, after.signature)
+                        if broken:
+                            details = {'keep_optional_options': options} if options else {}
+                            issue('signature', name, after.line, explicit=False, **details)
+                        if len(entries) == len(newer) == 1:
+                            for loss in js_structural.forwarding_losses(before.forwarding, after.forwarding):
+                                issue('forwarding', name, explicit=False, **loss)
+                            # Optional agent observations never become restore targets
+                            # or hold the watcher's automatic test loop.
+                            if js_advice is not None:
+                                for note in js_structural.review_changes(before, after):
+                                    js_advice.append(dict(path=path, symbol=name, level='review', **note))
+                    elif before.signature != after.signature:
                         issue('signature', name, after.line, explicit=False)
                     if after.stub and not before.stub and (partial is None or name.split('.')[0] not in partial):
                         issue('stub', name, after.line, explicit=False)

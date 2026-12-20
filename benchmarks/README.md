@@ -55,6 +55,17 @@ The retained code gained 12 checks across four behaviors and lost none. The Q3 c
 | 0.1.0a3.dev1 | TicketDesk, Q4, Ollama 8K, Hyper-V | Accumulated-history Original vs + VCPN. 9→15 of 15 steps, 54→90 of 90 development checks, 35→59 of 60 independent checks. 29,248→32,394 tokens and 282.1 s to stop vs 289.7 s to finish including load and scoring. One seed. Peak control input 3,311/8,192. |
 | 0.1.0a6.dev25 | Yeoul Island, Q4, Basalt-Ada 32K, Hyper-V | One shared draft at 18/21, two retries each. Both ended at 19/21 development checks. Two previous regressions remained. 16,921→20,987 tokens. Warm repair including checks 130.34→121.94 s. No separate acceptance or browser-play score. |
 
+## a13 Python plugin comparisons
+
+Both experiments used Codex, Qwen4-35B-A3B Q4 on Basalt, one RTX 4070 and independent Hyper-V scoring. The projects began with an approved revision and a damaged working copy. Model-visible instructions and independent scoring were separate.
+
+| Build | Comparison | Independent result | Cost and limits |
+|---|---|---|---|
+| 0.1.0a13.dev7 | Original vs VCPN, nine Python projects already used during development, two saves | 78/108 → 103/108 (+23.15 percentage points), with 0/59 initially passing checks lost by VCPN | 203,192 → 192,836 total tokens. The same nine projects informed development. |
+| 0.1.0a13.dev9 | Original with Git diff on the first request vs VCPN, two unseen Python projects, one run per arm | 28/28 in each arm, including 7/7 recoveries in each. VCPN lost 0/21 initially passing checks and 0/3 intended changes. | 54,767 → 45,192 total tokens (−17.5%), 37.85 → 44.72 seconds including verification. |
+
+The a13 examples above are aggregate summaries outside the 40-row CSV. They measure repair in Python after an approved baseline. The current candidate has no measured effect on real-model accuracy, latency or token use for JS/TS or Claude Code.
+
 ## Reading the CSV
 
 Blank cells mean unavailable or inapplicable. `percent` is the independent pass fraction times 100. Math100 development counts represent problems clearing the development checks. The game uses individual development checks. `work_s` excludes startup in all rows. It includes final scoring only for full-game rows. `load_s` and `ready_s` overlap. Do not add them. `decode_s` is model generation time. `tok_s` is the reported decoding rate. `ram_delta_GiB` records the change in available host RAM, which may include other processes. Resource measurements are machine-specific.
