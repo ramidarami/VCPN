@@ -4,11 +4,49 @@ from collections import Counter
 import io
 import json
 import os
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+import sqlite3
+import sys
 import tempfile
 import tokenize
 from . import core, structural, watch_checks
 from .watch_store import _valid, _writer, capsule_key
+
+INDEX_LIMIT = 8 * 1024 * 1024
+
+
+def _index_binding(files):
+    """A stored index is reusable only with the same structural parser inputs."""
+    try:
+        modules = (structural, structural.architecture, watch_checks)
+        parser = [core.digest(Path(module.__file__).read_bytes()) for module in modules]
+        if any(structural.js_file(path) for path in files):
+            js = structural.js_structural
+            node = Path(js._node()).resolve(strict=True)
+            stat = node.stat()
+            paths = (Path(js.__file__), js.HELPER, js.HELPER.with_name('babel_parser.cjs'))
+            parser.extend(core.digest(path.read_bytes()) for path in paths)
+            parser.append((str(node), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino))
+        return core.digest(core.canon([1, sys.version, parser]))
+    except (OSError, structural.js_structural.ParserUnavailable):
+        return None
+
+
+def _cached_contract(db, files, rules, seal, binding):
+    if not binding:
+        return None
+    try:
+        row = db.execute('SELECT payload, digest FROM structure_index WHERE id=1 AND seal=? AND binding=? '
+                         'AND length(payload)<=?', (seal, binding, INDEX_LIMIT)).fetchone()
+        if row and isinstance(row[0], bytes) and _index_digest(seal, binding, row[0]) == row[1]:
+            return structural.Contract(files, rules, approved_index=json.loads(row[0]))
+    except (sqlite3.Error, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
+        pass
+    return None
+
+
+def _index_digest(seal, binding, payload):
+    return core.digest(core.canon([seal, binding, core.digest(payload)]))
 
 
 def _seal(store, rev, key, policy):
@@ -21,23 +59,56 @@ def _restore_owner(code, label):
         label, _, callee = label.partition(' → ')
         if not all(part.isidentifier() for part in callee.split('.')):
             return None
-    elif code not in ('signature', 'stub'):
+    elif code not in ('signature', 'stub', 'forwarding'):
         return None
-    return label if label.isidentifier() else None
+    return label if all(part.isidentifier() for part in label.split('.')) else None
 
 
 def _functions(path, raw):
-    """Only unambiguous, undecorated, top-level Python functions in a valid file."""
+    """Unambiguous functions and class methods in a valid Python file."""
     tree = ast.parse(raw, filename=path)
     compile(tree, path, 'exec', dont_inherit=True)
-    declarations = [node for node in tree.body if isinstance(node, structural.DECL)]
-    counts = Counter(node.name for node in declarations)
-    return {node.name: (node.lineno - 1, node.end_lineno) for node in declarations
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and not node.decorator_list and counts[node.name] == 1}
+    declarations = list(structural._members(tree))
+    counts = Counter(name for name,_ in declarations)
+    decorators = [(token.start[0],token.start[1]) for token in tokenize.tokenize(io.BytesIO(raw).readline)
+                  if token.type == tokenize.OP and token.string == '@']
+    spans = {}
+    for name,node in declarations:
+        parts = name.split('.')
+        if not isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) or any(
+                counts['.'.join(parts[:i])] != 1 for i in range(1,len(parts)+1)):
+            continue
+        starts = [line for line,column in decorators if column==node.col_offset and line<node.lineno]
+        if node.decorator_list and len(starts)<len(node.decorator_list):
+            continue
+        start = starts[-len(node.decorator_list)] if node.decorator_list else node.lineno
+        spans[name] = start-1,node.end_lineno
+    return spans
+
+
+def _js_span(path, content, symbol):
+    js = structural.js_structural
+    parsed = js.index_many({path:(content,(),())})
+    rows = parsed[path].get('symbols',{}).get(symbol,())
+    if len(rows)!=1 or len(rows[0].get('span',()))!=2:
+        raise ValueError('No unambiguous JavaScript or TypeScript function to restore.')
+    return rows[0]['span']
+
+
+def _replace_js_function(path, current, approved, symbol):
+    start,end = _js_span(path,current,symbol)
+    old_start,old_end = _js_span(path,approved,symbol)
+    # Babel offsets are UTF-16 units and exclude a UTF-8 BOM.
+    current_text = current.decode('utf-8-sig').encode('utf-16-le')
+    approved_text = approved.decode('utf-8-sig').encode('utf-16-le')
+    text = current_text[:2*start]+approved_text[2*old_start:2*old_end]+current_text[2*end:]
+    bom = b'\xef\xbb\xbf' if current.startswith(b'\xef\xbb\xbf') else b''
+    return bom+text.decode('utf-16-le').encode('utf-8')
 
 
 def _replace_function(path, current, approved, symbol):
+    if structural.js_file(path):
+        return _replace_js_function(path,current,approved,symbol)
     start, end = _functions(path, current)[symbol]
     saved_start, saved_end = _functions(path, approved)[symbol]
     encoding, _ = tokenize.detect_encoding(io.BytesIO(current).readline)
@@ -97,13 +168,15 @@ def _write_file(store, name, current, content):
 
 class Reference:
     """Access only under the watcher lock. No implicit approval on a clean scan."""
-    def __init__(self, store):
+    def __init__(self, store, *, warm_index=False):
         self.store = store
         self.seal = self.key = self.contract = None
         self.result = dict(state='off')
         if store.path.exists():
             try:
+                binding = None
                 with store._database() as db:
+                    db.execute('BEGIN')
                     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='structure'").fetchone():
                         row = db.execute("SELECT seal, revision, capsule, policy FROM structure WHERE id=1").fetchone()
                         if row:
@@ -111,11 +184,38 @@ class Reference:
                             files = self._files(db)
                             if rev != core.revision(files) or seal != _seal(store, rev, key, policy):
                                 raise ValueError('damaged_reference')
-                            self.contract = structural.Contract(files, json.loads(policy))
+                            rules = json.loads(policy)
+                            binding = _index_binding(files)
+                            self.contract = _cached_contract(db, files, rules, seal, binding)
+                            if self.contract is None:
+                                self.contract = structural.Contract(files, rules)
+                            else:
+                                binding = None
                             self.seal, self.key = seal, key
                             self.result = dict(state='pending')
+                if warm_index and binding:
+                    self._remember_index(binding)
             except Exception:
                 self.result = dict(state='unavailable')
+
+    def _remember_index(self, binding):
+        if not binding:
+            return
+        # Keep declaration order because it determines the order of findings.
+        payload = json.dumps(self.contract.approved_index(), separators=(',', ':')).encode('utf-8')
+        if len(payload) > INDEX_LIMIT:
+            return
+        try:
+            with self.store._database() as db:
+                db.execute('BEGIN IMMEDIATE')
+                self._require(db)
+                db.execute('CREATE TABLE IF NOT EXISTS structure_index('
+                           'id INTEGER PRIMARY KEY, seal TEXT, binding TEXT, payload BLOB, digest TEXT)')
+                db.execute('INSERT OR REPLACE INTO structure_index VALUES(1,?,?,?,?)',
+                           (self.seal, binding, payload, _index_digest(self.seal, binding, payload)))
+        except (OSError, ValueError, sqlite3.Error):
+            # A competing approval or failed cache write must never affect the reference.
+            pass
 
     @staticmethod
     def _files(db):
@@ -130,6 +230,7 @@ class Reference:
     def enable(self, source, revision, rules):
         if not all(_valid(path) for path in source):
             raise ValueError('Unsupported snapshot path.')
+        binding = _index_binding(source)
         contract = structural.Contract(source, rules)
         policy = core.canon(rules)
         key = capsule_key(self.store.root)
@@ -142,7 +243,9 @@ class Reference:
             db.execute('INSERT OR REPLACE INTO structure VALUES (1,?,?,?,?)', (seal, revision, key, policy))
             db.execute("DELETE FROM blobs WHERE slot='structure'")
             db.executemany("INSERT INTO blobs VALUES('structure',?,?)", source.items())
+            db.execute('DROP TABLE IF EXISTS structure_index')
         self.contract, self.seal, self.key = contract, seal, key
+        self._remember_index(binding)
         self.inspect(source)
 
     def disable(self):
@@ -151,6 +254,7 @@ class Reference:
             self._require(db)
             db.execute('DELETE FROM structure')
             db.execute("DELETE FROM blobs WHERE slot='structure'")
+            db.execute('DROP TABLE IF EXISTS structure_index')
         self.contract = self.seal = self.key = None
         self.result = dict(state='off')
 
@@ -161,10 +265,11 @@ class Reference:
         if capsule_key(self.store.root) != self.key:
             self.result = dict(state='stale')
             return
-        summary = self.contract.compare(source, js_advice=js_advice)
+        js_symbols = {}
+        summary = self.contract.compare(source, js_advice=js_advice, js_symbols=js_symbols)
         targets = self._targets(summary)
         self.result = dict(**summary, files=len(self.contract.base), targets=targets,
-                           symbol_targets=self._symbol_targets(summary, source, targets),
+                           symbol_targets=self._symbol_targets(summary, source, targets, js_symbols),
                            revision=core.revision(source), baseline=core.digest(core.canon(self.contract.hashes)))
 
     def _targets(self, summary):
@@ -181,27 +286,33 @@ class Reference:
                 result.append(path)
         return result
 
-    def _symbol_targets(self, summary, source, targets):
+    def _symbol_targets(self, summary, source, targets, js_symbols):
         eligible = {}
         for issue in summary['issues']:
             path = issue['path']
-            if path in targets and path in source and structural.python_file(path):
+            if path in targets and path in source and structural.supported_file(path):
                 owner = _restore_owner(issue['code'], issue['symbol'])
                 if owner is not None:
                     eligible.setdefault(path, set()).add(owner)
         result = {}
         for path, names in eligible.items():
+            approved = self.contract.base[path][0]
+            if structural.js_file(path):
+                current = js_symbols.get(path,{})
+                linked = [name for name in sorted(names) if len(current.get(name,()))==len(approved.get(name,()))==1
+                          and current[name][0].span and approved[name][0].span]
+                if linked:
+                    result[path] = linked
+                continue
             try:
                 current = _functions(path, source[path])
             except structural.PARSE_ERRORS:
                 continue
-            approved = self.contract.base[path][0]
             symbols = []
             for name in sorted(names & current.keys()):
                 declarations = approved.get(name, ())
                 if len(declarations) == 1:
-                    kind, decorators, *_ = declarations[0].signature
-                    if kind in ('FunctionDef', 'AsyncFunctionDef') and not decorators:
+                    if declarations[0].signature[0] in ('FunctionDef','AsyncFunctionDef'):
                         symbols.append(name)
             if symbols:
                 result[path] = symbols

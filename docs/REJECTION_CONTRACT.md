@@ -1,5 +1,19 @@
 # Rejection contracts for Python projects
 
+## Export tests for an existing CI runner
+
+`vcpn contract-export --example` prints an editable example manifest. `vcpn contract-export --spec rejection-contract.json` prints a standard-library `unittest` file without importing or running the project. These commands run with Python on Windows, macOS or Linux. Save the generated source in the test directory as `test_vcpn_rejection_contract.py` and run it using the isolation and permissions already configured for your project's CI. The exported test is a portable assertion file. VCPN's paired comparison receipt still requires its verified Hyper-V guest.
+
+```sh
+vcpn contract-export --example > rejection-contract.json
+# Edit the manifest for your adapter and the cases you want to protect.
+vcpn contract-export --spec rejection-contract.json > tests/test_vcpn_rejection_contract.py
+```
+
+On Windows PowerShell, use `| Set-Content -Encoding utf8 FILE` to save the output as UTF-8. Keep the portable tests separate from a paired `contract-check` run, which reserves its generated test filename.
+
+## Compare isolated revisions
+
 Run the optional contract check when an operation should reject bad input without changing state. A developer supplies one or more starting states, valid prefixes and inputs to reject. VCPN combines the examples and runs both project revisions in a verified disposable Hyper-V guest. It also compares the projects' existing unittest checks. Exit code 0 means the contract probes passed and all previously passing checks were preserved.
 
 ## Register a contract

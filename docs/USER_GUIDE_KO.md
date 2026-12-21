@@ -1,6 +1,6 @@
 # VCPN으로 Python 프로젝트 시작하기
 
-[콘솔과 에디터 연결](CONSOLE_KO.md) · [English](USER_GUIDE_EN.md) · 0.1.0a13.dev19 · Python 3.10 이상
+[콘솔과 에디터 연결](CONSOLE_KO.md) · [English](USER_GUIDE_EN.md) · 0.1.0a13.dev22 · Python 3.10 이상
 
 에디터와 연동하려면 [콘솔 안내](CONSOLE_KO.md)를 참고하세요.
 
@@ -27,7 +27,7 @@ python3 -m venv .venv
 아래 명령은 인터넷 없이 휠을 설치합니다. 신뢰할 수 있는 소스 배포본으로 설치할 때는 첫 줄을 배포본 루트에서 실행하는 `python -m pip install .`로 바꾸세요. 소스 설치 중에는 빌드 도구를 내려받을 수 있습니다.
 
 ```sh
-python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev19-py3-none-any.whl
+python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev22-py3-none-any.whl
 vcpn demo
 ```
 

@@ -106,3 +106,15 @@ class RejectionContracts(unittest.TestCase):
         path=self.base/'manifest.json'
         path.write_text(json.dumps(self.spec),encoding='utf8')
         self.assertEqual(contract._read_spec(path),self.spec)
+
+    def test_export_never_runs_project_code_or_requires_hyperv(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from types import SimpleNamespace
+
+        path=self.base/'manifest.json'
+        path.write_text(json.dumps(self.spec),encoding='utf8')
+        output=StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(contract.execute(SimpleNamespace(command='contract-export',spec=path,example=False)),0)
+        self.assertEqual(output.getvalue().encode(),contract.compile_contract(self.spec)[0])

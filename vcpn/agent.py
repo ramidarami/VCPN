@@ -498,9 +498,9 @@ def _feedback(ref,source,samples=None,fingerprints=None):
     return result
 
 
-def inspect_reference(store,*,samples=None,fingerprints=None,issue_files=None):
+def inspect_reference(store,*,samples=None,fingerprints=None,issue_files=None,warm_index=False):
     """Project-bound comparison shared by the Codex and the local chat adapters."""
-    ref=Reference(store)
+    ref=Reference(store,warm_index=warm_index)
     source=store.scan()
     values=dict(revision=core.revision(source)[:16],state=ref.result['state'],
                 scope='Python and JS/TS structural checks. No runtime or type checking.')
@@ -541,12 +541,12 @@ def inspect_reference(store,*,samples=None,fingerprints=None,issue_files=None):
     return values,any(structural.supported_file(n) for n in source)
 
 
-def inspect(info,*,samples=None,fingerprints=None,issue_files=None):
+def inspect(info,*,samples=None,fingerprints=None,issue_files=None,warm_index=False):
     root,folder,record=info
     details=dict(registered=True,goal=record['goal'],decisions=record['decisions'],next=record['next'],
                  behavior='Structural checks only for JS/TS. Limited static comparisons for supported Python functions. No runtime verification.')
     observation,has_python=inspect_reference(Store(root,folder),samples=samples,fingerprints=fingerprints,
-                                             issue_files=issue_files)
+                                             issue_files=issue_files,warm_index=warm_index)
     details.update(observation)
     if observation['state']=='off' and record['pending']:
         details.update(state='awaiting_reference',has_python=has_python)
@@ -788,7 +788,7 @@ def event(payload):
     samples={}
     fingerprints={}
     issue_files = {} if name == 'PostToolUse' else None
-    report=inspect(info,samples=samples,fingerprints=fingerprints,issue_files=issue_files)
+    report=inspect(info,samples=samples,fingerprints=fingerprints,issue_files=issue_files,warm_index=True)
     code=report['state']
     key=core.digest(core.canon(report))
     if name=='Stop':

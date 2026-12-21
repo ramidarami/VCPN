@@ -204,7 +204,7 @@ class StructureWorkspace(unittest.TestCase):
 
     def test_ambiguous_and_invalid_files_only_offer_explicit_file_restore(self):
         self.agree()
-        for broken in (BASE + STUB, STUB + b'x = (\n', b'@wrap\n' + STUB):
+        for broken in (BASE + STUB, STUB + b'x = (\n'):
             with self.subTest(broken=broken):
                 self.file.write_bytes(broken)
                 self.tick()

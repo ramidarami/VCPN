@@ -57,14 +57,14 @@ direct call names, without resolving imports or runtime bindings. If another
 edit leaves the same findings open, the warning remains visible and the stop
 hook does not force a repeated prompt. Normal editing remains available.
 
-**Preview 0.1.0a13.dev19.** Use a dedicated Python project copy with backups. A compatible Codex installation must offer local marketplaces, skills, hooks and stdio MCP. This preview targets local sessions on Windows with PowerShell. Other clients need their own lifecycle adapters. A read-only MCP connection on its own only answers queries.
+**Preview 0.1.0a13.dev22.** Use a dedicated Python project copy with backups. A compatible Codex installation must offer local marketplaces, skills, hooks and stdio MCP. This preview targets local sessions on Windows with PowerShell. Other clients need their own lifecycle adapters. A read-only MCP connection on its own only answers queries.
 
 ## Install
 
 Use Python 3.10–3.12 and a new virtual environment outside the project. Run these commands in the directory containing the preview wheel with the environment active.
 
 ```text
-python -I -m pip install --no-index --no-deps vcpn-0.1.0a13.dev19-py3-none-any.whl
+python -I -m pip install --no-index --no-deps vcpn-0.1.0a13.dev22-py3-none-any.whl
 vcpn plugin install
 ```
 

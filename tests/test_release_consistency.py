@@ -521,8 +521,6 @@ class CallRuleRestore(unittest.TestCase):
 
     def test_unavailable_call_owners_do_not_offer_selective_restore(self):
         for prefix, body in (
-            (b'class View:\n    ', b'def render(s): return s\n'),
-            (b'@decorate\n', b'def render(s): return s\n'),
             (b'', b'def render(s): return s\ndef render(s): return s\n'),
             (b'', b''),
             (b'', b'def render(s): return s\nunfinished = (\n'),
@@ -534,6 +532,15 @@ class CallRuleRestore(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ref.restore(self.source, 'lines.py', symbol='render')
                 self.assertEqual(self.path.read_bytes(), prefix + body + self.sibling)
+
+    def test_decorated_function_and_method_restore_without_touching_sibling(self):
+        for prefix, owner in ((b'@(\n    decorate\n)\n','render'),
+                              (b'class View:\n    @staticmethod\n    ','View.render')):
+            with self.subTest(owner=owner):
+                ref = self.prepare(prefix+self.approved, prefix+b'def render(s): return s\n', [owner+' -> s.strip'])
+                self.assertEqual(ref.result['symbol_targets'], {'lines.py':[owner]})
+                ref.restore(self.source,'lines.py',symbol=owner)
+                self.assertEqual(self.path.read_bytes(),prefix+self.approved+self.sibling)
 
     def test_stale_call_restore_cannot_replace_a_later_save(self):
         ref = self.prepare(self.approved, b'def render(s): return s\n', ['render -> s.strip'])

@@ -89,7 +89,17 @@ function optionMembers(nodes, nodeType, optional) {
   return members;
 }
 
-function optionShape(param) {
+function typeShape(node) {
+  const body = node.type === 'TSInterfaceDeclaration' ? node.body : node.typeAnnotation;
+  const field = body?.type === 'TSInterfaceBody' ? 'body' : body?.type === 'TSTypeLiteral' ? 'members' : null;
+  if (!field) return null;
+  const members = optionMembers(body[field], 'TSPropertySignature', entry => entry.optional === true);
+  if (!members) return null;
+  const key = node.type === 'TSInterfaceDeclaration' ? 'body' : 'typeAnnotation';
+  return { shell: { ...node, [key]: { ...body, [field]: [] } }, members };
+}
+
+function optionShape(param, namedTypes) {
   const assigned = param.type === 'AssignmentPattern';
   const pattern = assigned ? param.left : param;
   if (pattern.type !== 'ObjectPattern') return null;
@@ -106,10 +116,13 @@ function optionShape(param) {
   let types = null;
   if (annotation) {
     const object = annotation.typeAnnotation;
-    if (object.type !== 'TSTypeLiteral') return null;
-    types = optionMembers(object.members, 'TSPropertySignature', node => node.optional === true);
+    if (object.type === 'TSTypeLiteral') {
+      types = optionMembers(object.members, 'TSPropertySignature', node => node.optional === true);
+      normalized = { ...normalized, typeAnnotation: { ...annotation, typeAnnotation: { ...object, members: [] } } };
+    } else if (object.type === 'TSTypeReference' && !object.typeParameters && !object.typeArguments) {
+      types = namedTypes.get(nameOf(object.typeName));
+    }
     if (!types) return null;
-    normalized = { ...normalized, typeAnnotation: { ...annotation, typeAnnotation: { ...object, members: [] } } };
   }
   const shell = assigned ? { ...param, left: normalized } : normalized;
   return { shell, metadata: [digest(shell), bindings, types] };
@@ -159,6 +172,58 @@ function forwardedCalls(params, body, targets) {
       args: call.arguments.map(arg => arg.type === 'Identifier' ? arg.name : null) });
   }
   return result.length ? [visible, result] : [];
+}
+
+// Additional observations stay advisory. Only compare a unique direct call
+// with the same receiver binding and a named read replaced by a literal.
+function advisoryCalls(params, body, targets) {
+  if (!body) return [];
+  const names = new Set();
+  for (const param of params) parameterNames(param, names);
+  for (const row of body.body ?? []) {
+    if (row.type === 'VariableDeclaration' && row.kind === 'const') {
+      for (const decl of row.declarations) if (decl.id.type === 'Identifier') names.add(decl.id.name);
+    }
+  }
+  const sites = new Map();
+  const shadows = new Set();
+  const local = new Set();
+  function ref(node) {
+    if (node.type === 'Identifier' || node.type === 'ThisExpression') return targetOf(node);
+    if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier') {
+      const root = ref(node.object);
+      if (root && root.split('.').length < 3) return root + '.' + node.property.name;
+    }
+    return '';
+  }
+  function visit(node) {
+    if (functions.has(node.type) || node.type === 'ObjectMethod' || node.type === 'ClassDeclaration' || node.type === 'ClassExpression') return;
+    if (node.type === 'VariableDeclarator') parameterNames(node.id, local);
+    if (node.type === 'CatchClause') parameterNames(node.param, shadows);
+    if (node.type === 'CallExpression' || node.type === 'OptionalCallExpression') {
+      const name = ref(node.callee);
+      if (name && !sensitive.test(name)) sites.set(name, sites.has(name) || node.type !== 'CallExpression' ? null : node);
+    }
+    for (const child of children(node)) visit(child);
+  }
+  visit(body);
+  const result = [];
+  for (const [name, call] of sites) {
+    if (!call) continue;
+    const owner = name.split('.')[0];
+    const receiver = name.includes('.') && (owner === 'this' || (names.has(owner) && !shadows.has(owner)));
+    const target = receiver ? 'receiver' : !local.has(owner) && !names.has(owner) && targets.get(owner);
+    if (!target || shadows.has(owner)) continue;
+    const args = call.arguments.map(arg => {
+      const name = ref(arg);
+      const root = name.split('.')[0];
+      if (name && names.has(root) && !shadows.has(root) && !sensitive.test(name)) return name;
+      return ['StringLiteral','NumericLiteral','BooleanLiteral','NullLiteral'].includes(arg.type) ? null : undefined;
+    });
+    if (args.includes(undefined)) continue;
+    result.push({ name, target, line: call.loc.start.line, args });
+  }
+  return result.length ? [[...names].filter(name => !shadows.has(name) && !sensitive.test(name)),result] : [];
 }
 
 // Compare only simple named operands. Repeated pairs and nested scopes are
@@ -294,6 +359,13 @@ function describe({ path, text, allowed, needCalls }) {
   }
   for (const top of file.program.body) collect(top);
 
+  const namedTypes = new Map();
+  for (const [name, node, kind] of rows) {
+    if (kind !== 'TypeDef') continue;
+    const shape = !node.extends?.length && !node.typeParameters && typeShape(node);
+    namedTypes.set(name, namedTypes.has(name) ? null : shape?.members ?? null);
+  }
+
   const targets = new Map();
   for (const top of file.program.body) {
     if (top.type !== 'ImportDeclaration' || top.importKind === 'type') continue;
@@ -328,13 +400,14 @@ function describe({ path, text, allowed, needCalls }) {
     const calls = new Set();
     if (kind === 'ReExport' || kind === 'TypeDef') {
       display = (kind === 'ReExport' ? 'export ' : 'type ') + name;
+      const shape = kind === 'TypeDef' && typeShape(node);
+      if (shape) optionContract = [digest([exports, shape.shell]), shape.members];
     } else if (kind !== 'ClassDef') {
       signature = { owner, surface, params, typeParameters, returnType };
-      const options = params.map(optionShape);
-      if (options.some(Boolean)) {
-        const envelope = { ...signature, params: params.map((param, i) => options[i]?.shell ?? param) };
-        optionContract = [digest([exports, envelope]), options.map(option => option?.metadata ?? null)];
-      }
+      const envelope = { owner, surface, typeParameters, returnType };
+      optionContract = [digest([exports, envelope]), params.map(param => [digest(param),
+        param.type === 'Identifier' && param.optional === true, optionShape(param, namedTypes)?.metadata ?? null,
+        param.type === 'RestElement'])];
       const short = name.split('.').at(-1);
       const prefix = (node.async ? 'async ' : '') + (kind === 'FunctionDef' ? 'function ' : '');
       const typedReturn = returnType ? ': ' + preview(returnType.typeAnnotation) : '';
@@ -355,7 +428,9 @@ function describe({ path, text, allowed, needCalls }) {
     (symbols[name] ??= []).push({
       signature: [kind, digest([exports, signature]), display.slice(0, 700), optionContract],
       forwarding: functions.has(node.type) ? forwardedCalls(params, body, targets) : [],
+      advisoryCalls: functions.has(node.type) ? advisoryCalls(params, body, targets) : [],
       boundaries: functions.has(node.type) ? boundaries(body) : [],
+      span: body && ['FunctionDef', 'ArrowFunction', 'MethodDef'].includes(kind) ? [node.start, node.end] : [],
       stub: functions.has(node.type) && isStub(body), line: node.loc.start.line, calls: [...calls],
     });
   }

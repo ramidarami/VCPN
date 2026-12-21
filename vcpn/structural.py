@@ -5,6 +5,7 @@ import io
 import tokenize
 import unicodedata
 from collections import defaultdict
+from copy import copy
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -60,6 +61,32 @@ class Declaration:
     calls: frozenset
     forwarding: tuple = ()
     boundaries: tuple = ()
+    span: tuple = ()
+    keyword_contract: tuple = ()
+    advisory_calls: tuple = ()
+
+
+def _keyword_contract(node):
+    if isinstance(node, ast.ClassDef) or node.args.kwarg is not None:
+        return ()
+    args = copy(node.args)
+    args.kwonlyargs, args.kw_defaults = [], []
+    items = [(arg.arg, ast.dump(arg), ast.dump(default) if default is not None else None)
+             for arg, default in zip(node.args.kwonlyargs, node.args.kw_defaults)]
+    return ast.dump(args), items
+
+
+def _optional_keywords(before, after):
+    if not before.keyword_contract or not after.keyword_contract:
+        return False
+    if before.signature[:3]+before.signature[4:] != after.signature[:3]+after.signature[4:]:
+        return False
+    old_shell, old_items = before.keyword_contract
+    new_shell, new_items = after.keyword_contract
+    old_names = {item[0] for item in old_items}
+    added = [item for item in new_items if item[0] not in old_names]
+    return (old_shell==new_shell and bool(added) and all(item[2] is not None for item in added)
+            and [item for item in new_items if item[0] in old_names]==old_items)
 
 
 def _index(path, content, allowed, need_calls):
@@ -75,7 +102,8 @@ def _analyze(tree, allowed, need_calls):
     for name, node in _members(tree):
         calls = (frozenset(architecture._calls(node))
                  if name in need_calls and not isinstance(node, ast.ClassDef) else frozenset())
-        symbols[name].append(Declaration(_signature(node), _stub(node), node.lineno, calls))
+        symbols[name].append(Declaration(_signature(node), _stub(node), node.lineno, calls,
+                                         keyword_contract=_keyword_contract(node)))
         if name in allowed and not isinstance(node, ast.ClassDef):
             # Compare the remaining syntax including the declaration, decorators and defaults.
             node.body = [ast.Pass()]
@@ -179,7 +207,7 @@ def supported_file(name):
 
 
 class Contract:
-    def __init__(self, source, rules):
+    def __init__(self, source, rules, *, approved_index=None):
         if not isinstance(rules, dict) or set(rules) != {'scope','imports','calls','lock'} or type(rules['lock']) is not bool:
             raise ValueError('Invalid structural policy.')
         self.rules = rules.copy()
@@ -204,12 +232,14 @@ class Contract:
             self.calls.setdefault(path, {}).setdefault(name, set()).add((key, forbidden))
         self.base = {}
         self.hashes = {path:core.digest(blob) for path, blob in source.items()}
-        js = self._js_index(source)
-        for path, blob in source.items():
-            if not supported_file(path):
-                continue
+        supported = [path for path in source if supported_file(path)]
+        if approved_index is not None and set(approved_index) != set(supported):
+            raise ValueError('Incomplete approved index.')
+        js = self._js_index(source) if approved_index is None else {}
+        for path in supported:
             try:
-                item = self._read(path, blob, js)
+                item = (self._read(path, source[path], js) if approved_index is None
+                        else self._load_index_entry(path, approved_index[path]))
             except PARSE_ERRORS as exc:
                 raise ValueError('Baseline requires valid Python or JavaScript/TypeScript source.') from exc
             names = set(self.calls.get(path, {})) | (self.scope.get(path, set()) - {''})
@@ -222,6 +252,23 @@ class Contract:
                 raise ValueError('The proposed baseline already violates an import or call rule.')
         if not self.base:
             raise ValueError('No supported Python or JavaScript/TypeScript source found outside test folders.')
+
+    def approved_index(self):
+        return {path: ({name: [(d.signature, d.stub, d.line, sorted(d.calls), d.forwarding, d.boundaries,
+                               d.span,d.keyword_contract,d.advisory_calls)
+                              for d in entries] for name, entries in symbols.items()}, sorted(imports), rest)
+                for path, (symbols, imports, rest) in self.base.items()}
+
+    @staticmethod
+    def _load_index_entry(path, item):
+        symbols, imports, rest = item
+        python = python_file(path)
+        return ({name: [Declaration((sig[0], *(tuple(row) for row in sig[1:])) if python else tuple(sig),
+                                    stub, line, frozenset(calls), tuple(forwarding), tuple(boundaries),tuple(span),
+                                    tuple(keywords) if not keywords else (keywords[0],[tuple(row) for row in keywords[1]]),
+                                    tuple(advisory))
+                        for sig, stub, line, calls, forwarding, boundaries, span, keywords, advisory in entries]
+                 for name, entries in symbols.items()}, frozenset(imports), rest)
 
     def _js_index(self, source):
         return js_structural.index_many({
@@ -253,7 +300,7 @@ class Contract:
                                 entries[0].line if entries else None))
         return out
 
-    def compare(self, source, *, js_advice=None):
+    def compare(self, source, *, js_advice=None, js_symbols=None):
         issues = []
         changed = sorted(path for path in set(source) | self.hashes.keys()
                          if path not in source or core.digest(source[path]) != self.hashes.get(path))
@@ -289,6 +336,8 @@ class Contract:
                 current = _analyze(tree, set(), self.calls.get(path, {}))
             for finding in self._rules(path, current, partial):
                 issue(*finding)
+            if js_symbols is not None and js_file(path):
+                js_symbols[path] = current[0]
             if path not in self.base:
                 continue
             symbols, _, remainder = current
@@ -318,7 +367,7 @@ class Contract:
                             if js_advice is not None:
                                 for note in js_structural.review_changes(before, after):
                                     js_advice.append(dict(path=path, symbol=name, level='review', **note))
-                    elif before.signature != after.signature:
+                    elif before.signature != after.signature and not _optional_keywords(before, after):
                         issue('signature', name, after.line, explicit=False)
                     if after.stub and not before.stub and (partial is None or name.split('.')[0] not in partial):
                         issue('stub', name, after.line, explicit=False)

@@ -70,7 +70,8 @@ def declarations(path, parsed, declaration):
         raise SyntaxError('Invalid JavaScript or TypeScript syntax.', (path, parsed['syntax'], 1, ''))
     symbols = {
         name: [declaration(tuple(row['signature']), row['stub'], row['line'], frozenset(row['calls']),
-                           tuple(row['forwarding']), tuple(row['boundaries']))
+                           tuple(row['forwarding']), tuple(row['boundaries']), tuple(row.get('span', ())),
+                           advisory_calls=tuple(row.get('advisoryCalls', ())))
                for row in entries]
         for name, entries in parsed['symbols'].items()
     }
@@ -113,14 +114,17 @@ def forwarding_losses(before, after):
 
 def review_changes(before, after):
     """Advisory only. A constant or an inclusive boundary can be intentional."""
-    for name, line, old, new, retained in _matched_calls(before.forwarding, after.forwarding):
-        if len(old) != len(new) or None not in new:
-            continue
-        if not all(a in retained if b is None else a == b for a, b in zip(old, new)):
-            continue
-        masked = ', '.join(arg if arg is not None else '[literal]' for arg in new)
-        yield dict(code='argument_review', line=line, approved_call=f"{name}({', '.join(old)})",
-                   current_call=f'{name}({masked})')
+    noted = set()
+    for previous,current in ((before.forwarding,after.forwarding),(before.advisory_calls,after.advisory_calls)):
+        for name, line, old, new, retained in _matched_calls(previous,current):
+            if (name,line) in noted or len(old) != len(new) or None not in new:
+                continue
+            if not all(a.split('.')[0] in retained if b is None else a == b for a, b in zip(old, new)):
+                continue
+            noted.add((name,line))
+            masked = ', '.join(arg if arg is not None else '[literal]' for arg in new)
+            yield dict(code='argument_review', line=line, approved_call=f"{name}({', '.join(old)})",
+                       current_call=f'{name}({masked})')
     previous = {(a, b): op for a, b, op, _ in before.boundaries}
     for a, b, op, line in after.boundaries:
         old = previous.get((a, b))
@@ -160,11 +164,19 @@ def contract_change(before, after):
         return True, []
     old_envelope, old_options = before[3]
     new_envelope, new_options = after[3]
-    if len(old_options) != len(new_options):
+    if old_envelope != new_envelope:
         return True, []
-    changes = [_optional_extension(old, new) for old, new in zip(old_options, new_options)]
+    if before[0]=='TypeDef':
+        preserved, added = _member_changes(old_options, new_options)
+        return not (preserved and added and all(row[2] for row in added)), []
+    trailing = new_options[len(old_options):]
+    if (len(new_options)<len(old_options) or any(not row[1] for row in trailing)
+            or trailing and any(row[3] for row in old_options)):
+        return True, []
+    changes = [(True, []) if old[0]==new[0] else _optional_extension(old[2], new[2])
+               for old, new in zip(old_options, new_options)]
     keys = sorted({name for _, names in changes for name in names})
-    compatible = old_envelope == new_envelope and all(intact for intact, _ in changes) and bool(keys)
+    compatible = all(intact for intact, _ in changes) and bool(keys or trailing)
     return not compatible, keys
 
 

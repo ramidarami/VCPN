@@ -7,7 +7,7 @@
 > You ask for a new display option. The edit also drops a parameter in one module and replaces the caller's input with a constant in another.
 > VCPN shows the agent the approved declaration and the changed call site. You decide which changes belong.
 
-`0.1.0a13.dev19` · [Pre-release](https://github.com/ramidarami/VCPN/releases/tag/v0.1.0a13.dev19) · `Python / JS / TS structural checks` · `Apache-2.0`
+`0.1.0a13.dev22` · [Pre-release](https://github.com/ramidarami/VCPN/releases/tag/v0.1.0a13.dev22) · `Python / JS / TS structural checks` · `Apache-2.0`
 
 [Quickstart](#quickstart) · [Connect an agent](#connect-an-agent) · [Verification](#verification) · [한국어 설치](#한국어-설치)
 
@@ -41,31 +41,37 @@ The agent receives both paths. The literal is masked. Review notes alone never f
 | Manual Git | Agent checkpoints | VCPN |
 | --- | --- | --- |
 | Record version history at commits. | Resume or restore a workspace within a supported agent. | Surface structural changes after an editor save or run trusted tests from the console. |
-| Review diffs and recover changes. | Features and scope depend on the agent. | Restore a flagged Python function from an approved snapshot while preserving neighboring edits, and keep project decisions available to supported integrations. |
+| Review diffs and recover changes. | Features and scope depend on the agent. | Restore a flagged, supported Python or JS/TS function from an approved snapshot while preserving neighboring edits, and keep project decisions available to supported integrations. |
 
 ## Quickstart
 
-Download [`vcpn-0.1.0a13.dev19-py3-none-any.whl`](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19-py3-none-any.whl) into a fresh folder and open a terminal there. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
+### Windows one-click setup
 
-[SHA-256 checksums](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/SHA256SUMS) · [Source ZIP](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/VCPN-0.1.0a13.dev19-source.zip) · [Source distribution](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19.tar.gz)
+Download and double-click the [Windows x64 installer](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/VCPN-0.1.0a13.dev22-Windows-x64-Setup.exe). It installs for your Windows user and runs the offline Shipping demo automatically. Python comes with the installer. Choose **Connect Codex** or **Connect Claude Code** if you use either tool. Run the same installer and choose **Uninstall** to restore managed connections. [Windows setup guide](docs/WINDOWS_SETUP.md)
 
-### Windows PowerShell
+### Install from the Python wheel
+
+Download the [Python wheel](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/vcpn-0.1.0a13.dev22-py3-none-any.whl) into a fresh folder and open a terminal there. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
+
+[SHA-256 checksums](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/SHA256SUMS) · [Source ZIP](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/VCPN-0.1.0a13.dev22-source.zip) · [Source distribution](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/vcpn-0.1.0a13.dev22.tar.gz)
+
+#### Windows PowerShell
 
 Use a PowerShell terminal where `python --version` shows Python 3.10, 3.11, or 3.12.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev19-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev22-py3-none-any.whl
 .\.venv\Scripts\vcpn.exe demo
 ```
 
-### macOS and Linux
+#### macOS and Linux
 
 Use a Python 3.10–3.12 installation with `venv` and `pip`. Release and IDE integration checks were run on Windows.
 
 ```sh
 python3 -m venv .venv
-./.venv/bin/python -m pip install --no-index --no-deps ./vcpn-0.1.0a13.dev19-py3-none-any.whl
+./.venv/bin/python -m pip install --no-index --no-deps ./vcpn-0.1.0a13.dev22-py3-none-any.whl
 ./.venv/bin/vcpn demo
 ```
 
@@ -105,25 +111,25 @@ Existing private console notes stay separate. In a new enrollment, the console r
 
 ## Check rejection contracts
 
-Use the optional Hyper-V check to exercise developer-approved failure cases and compare passing development checks between an approved Python project and a candidate. [Register a contract and compare two revisions](docs/REJECTION_CONTRACT.md)
+Use `contract-export` to add developer-approved failure cases to an existing CI test suite on Windows, macOS or Linux. The optional Hyper-V command compares two revisions and reports any previously passing checks that were lost. [Export a contract or compare two revisions](docs/REJECTION_CONTRACT.md)
 
 ## Verification
 
-| Windows dev19 checks | What they cover |
+| Windows dev22 checks | What they cover |
 | --- | --- |
-| Python 3.10.11, 3.11.17 and 3.12.10 | 760 regression tests on each installed wheel. The optional contract-check demo also ran in a disposable Hyper-V guest. |
+| Windows one-click setup | The bundled Python ran the offline demo in a fresh per-user install. Opt-in agent connection and removal were checked with temporary Windows profiles. |
 | Fresh installation | The wheel installed offline. The Shipping demo preserved the revision and passed both checks. |
 | Codex and Claude Code | Hook installation, feedback payloads, and removal in temporary profiles. |
 | Handoff and cleanup | Local MCP and relay checks used a disposable project. Removal restored untouched Claude settings byte for byte. Reinstalling left the project unregistered. |
 
-**What this evidence means.** The new JS/TS diagnostics were checked against saved revisions without generating new answers. This establishes which differences the plugin reports. Model repair rates, latency and token savings for this build remain unmeasured. A clean structural check leaves runtime behavior unverified.
+**Evidence.** See the [release evaluation](benchmarks/DEV22.md) for the measured sample, setup and results. A clean structural check leaves runtime behavior unverified.
 
 Earlier Python real-model comparisons used Codex with Qwen Q4 on a local engine. On nine development projects, dev7 went from 78/108 to 103/108 independent checks (+23.15 percentage points). On two unseen projects, dev9 and the Git diff control both reached 28/28. Dev9 used 17.5% fewer tokens and took 6.87 seconds longer end to end. See [conditions and limitations](benchmarks/README.md#a13-python-plugin-comparisons).
 
 <details>
 <summary><b>🔒 Safety, scope, and removal</b></summary>
 
-- **Console checks.** Local tests execute with your account permissions. Enable them only for trusted work. Structural recovery can restore an eligible Python function and retain edits elsewhere in the file. The separate whole-file option still replaces all edits in that file. Neither option runs functional tests.
+- **Console checks.** Local tests execute with your account permissions. Enable them only for trusted work. Structural recovery can restore an eligible function and retain edits elsewhere in the file. The separate whole-file option replaces all edits in that file. Both actions recheck structure. Run functional tests separately.
 - **Editor hooks.** Hooks report findings for supported files and let the agent edit. The console handles snapshot restoration separately.
 - **Disconnect one project.** With the environment active, run `vcpn disconnect` in its root to stop the service and revoke agent enrollment. This clears the enrolled goal and notes. Existing private console notes and snapshots remain.
 - **Uninstall.** Run `python -m vcpn uninstall` in the original environment and user profile. It cleans up managed integrations and removes the package. Add `--keep-package` to disconnect all managed projects and integrations and keep VCPN installed. Restart agents. Reverse manual endpoint edits and exported configurations yourself. Direct pip removal skips cleanup.
@@ -138,12 +144,16 @@ Earlier Python real-model comparisons used Codex with Qwen Q4 on a local engine.
 
 **AI가 코드를 저장한 뒤, 기존 호출 규약이나 규칙이 깨졌는지 확인하세요.** 코딩 에이전트 훅은 승인한 구조와 달라진 지점을 알려줍니다. 콘솔에서는 테스트 실패를 확인하고 통과 파일로 복원한 뒤 다시 검사할 수 있습니다.
 
-1. [설치 휠](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19-py3-none-any.whl)을 새 폴더에 저장하세요. [SHA-256 체크섬](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/SHA256SUMS)
+**Windows에서 바로 체험하기** · [Windows x64 설치기](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/VCPN-0.1.0a13.dev22-Windows-x64-Setup.exe)를 두 번 누르면 현재 사용자에게 설치되고 오프라인 데모가 실행됩니다. Codex·Claude Code는 사용할 때만 선택해서 연결하세요. 제거할 때는 같은 설치기의 **제거** 버튼을 사용하세요. [Windows 설치·제거 안내](docs/WINDOWS_SETUP_KO.md)
+
+**기존 Python 환경에 휠로 설치하는 경우**
+
+1. [설치 휠](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/vcpn-0.1.0a13.dev22-py3-none-any.whl)을 새 폴더에 저장하세요. [SHA-256 체크섬](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev22/SHA256SUMS)
 2. 내려받은 폴더에서 PowerShell을 엽니다. `python --version`으로 3.10, 3.11, 3.12 중 하나인지 확인합니다.
 
    ```powershell
    python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev19-py3-none-any.whl
+   .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev22-py3-none-any.whl
    .\.venv\Scripts\vcpn.exe demo
    ```
 
@@ -156,9 +166,9 @@ Earlier Python real-model comparisons used Codex with Qwen Q4 on a local engine.
 
 설치한 환경과 사용자 프로필에서 `python -m vcpn uninstall`을 실행하면 관리형 연결과 패키지가 제거됩니다. `--keep-package`를 붙이면 관리형 설정과 연결만 정리합니다. 현재 프로젝트만 해제하려면 해당 폴더에서 `vcpn disconnect`를 실행하세요. 백업은 남습니다. 수동으로 입력한 주소와 내보낸 설정은 직접 정리하세요.
 
-JavaScript와 TypeScript 구조 검사에는 Node.js 20 이상이 필요합니다. [두 파일 실습](docs/STRUCTURAL_GUARD.md#review-two-files)에서 테스트와 모델 없이 선언과 호출부가 함께 표시되는지 확인할 수 있습니다. 입력을 상수로 바꾼 경우와 비교 경계 변경은 검토 의견으로 전달합니다. 의도된 수정이라면 유지하세요. 이번 후보는 저장된 코드로 진단을 확인했습니다. 실모델 수복률과 시간·토큰 절감은 미측정입니다.
+JavaScript와 TypeScript 구조 검사에는 Node.js 20 이상이 필요합니다. [두 파일 실습](docs/STRUCTURAL_GUARD.md#review-two-files)에서 테스트와 모델 없이 선언과 호출부가 함께 표시되는지 확인할 수 있습니다. 입력을 상수로 바꾼 경우와 비교 경계 변경은 검토 의견으로 전달합니다. 의도된 수정이라면 유지하세요. 검증 조건은 [출품 검증 보고서](benchmarks/DEV22.md)에 있습니다.
 
-콘솔에 **이 함수만 복구**가 표시되면 해당 Python 함수만 승인본으로 되돌리고 같은 파일의 다른 편집은 보존합니다. 파일 복구를 선택하면 파일 전체가 교체됩니다.
+콘솔에 **이 함수만 복구**가 표시되면 해당 함수만 승인본으로 되돌리고 같은 파일의 다른 편집은 보존합니다. 지원 범위에는 Python 함수와 클래스 메서드, 위치가 명확한 JavaScript·TypeScript 함수가 포함됩니다. 파일 복구를 선택하면 파일 전체가 교체됩니다.
 
 [한국어 콘솔 안내](docs/CONSOLE_KO.md) · [Codex 한국어 시작 안내](docs/CODEX_PLUGIN.md#한국어로-시작하기) · [캡슐 진행 화면](docs/board-ko.png)
 

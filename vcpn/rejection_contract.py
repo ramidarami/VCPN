@@ -34,7 +34,7 @@ def _read_spec(path):
     if len(raw) > MAX_SPEC_BYTES:
         raise ValueError('The contract exceeds 32 KiB.')
     try:
-        spec = json.loads(raw.decode('utf-8'), object_pairs_hook=_strict_object,
+        spec = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=_strict_object,
                           parse_constant=_invalid_constant)
     except (ValueError, RecursionError):
         raise ValueError('The contract must be valid UTF-8 JSON with unique keys.') from None
@@ -210,9 +210,23 @@ def add_parser(commands):
     parser.add_argument('--spec', required=True, type=Path, help='developer-approved contract JSON')
     parser.add_argument('--hyperv-session', required=True, type=Path)
     parser.add_argument('--hyperv-media', required=True, type=Path)
+    export = commands.add_parser('contract-export', help='write portable unittest source or an example contract as text')
+    inputs = export.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('--spec', type=Path, help='developer-approved contract JSON')
+    inputs.add_argument('--example', action='store_true', help='show an editable example contract JSON')
 
 
 def execute(args):
+    if args.command == 'contract-export':
+        if args.example:
+            example = dict(module='editor',factory='make_document',operation='apply_edits',
+                           contexts=[dict(id='empty',args=[4],prefix=[])],
+                           rejections=[dict(id='bad_index',entry={'kind':'clear','index':-1},status='invalid')])
+            print(json.dumps(example,indent=2,ensure_ascii=True))
+        else:
+            script,_ = compile_contract(_read_spec(args.spec))
+            print(script.decode('utf-8'),end='')
+        return 0
     from .hyperv import HyperVVerifier
 
     spec = _read_spec(args.spec)

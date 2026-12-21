@@ -401,7 +401,7 @@ def main(argv=None):
             from .walkthrough import main as demo
             demo()
             return 0
-        if args.command == 'contract-check':
+        if args.command in ('contract-check','contract-export'):
             from . import rejection_contract
             return rejection_contract.execute(args)
         if args.command == 'start':

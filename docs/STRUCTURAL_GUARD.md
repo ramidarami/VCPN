@@ -1,13 +1,13 @@
 # Structural Guard · Python and JS/TS preview
 
-For a folder with no tests, this preview compares saved edits against a snapshot you explicitly approve. It can restore an eligible Python function or an affected source file. When a JS/TS options parameter adds a compatible option, the guard preserves the addition in repair feedback. Existing bindings, defaults, and required fields remain protected. Use a separate, backed-up working copy with one writer.
+For a folder with no tests, VCPN compares saved edits against a snapshot you explicitly approve. It can restore an eligible Python or JS/TS function or an affected source file. Compatible additions to a TypeScript options type and optional trailing arguments preserve the previous contract. Existing bindings, defaults, and required fields remain protected. Use a separate, backed-up working copy with one writer.
 
 ## Three-minute walkthrough
 
 1. Use Python 3.10–3.12 in a fresh virtual environment. Place the release wheel in the extracted source root, install it and open a disposable copy of the example.
 
 ```sh
-python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev19-py3-none-any.whl
+python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev22-py3-none-any.whl
 python -c "import shutil; shutil.copytree('examples/structure_demo', 'nightfall')"
 python -m vcpn --project nightfall console
 ```
@@ -58,7 +58,7 @@ Look for a signature finding on `size.ts` and an `argument_review` on `page.mjs`
 
 ## Boundaries
 
-- If a required call disappears or a forbidden call is added, the console can offer the eligible Python function containing that call. Review the entire function before restoring. The guard checks for remaining call violations in that function and new structural findings before writing. Other functions may still have open findings.
+- If a required call disappears or a forbidden call is added, the console can offer the eligible function containing that call. Review the entire function before restoring. The guard checks for remaining call violations in that function and new structural findings before writing. Other functions may still have open findings.
 - A direct parameter passed to an imported or module-level function can be compared to a new literal. Property access, local aliases, method calls, repeated calls and existing literal arguments may prevent a match. A compatible extension to a named TypeScript interface can still trigger a signature warning.
 
 - For JS/TS, the guard compares direct calls to module functions and imported identifiers. It can flag missing forwarded parameters when the same function still accepts them. It skips ambiguous matches, spreads and complex expressions. A shorter call may be intentional.
@@ -72,7 +72,7 @@ Look for a signature finding on `size.ts` and an `argument_review` on `page.mjs`
 - Python files outside test folders, under the existing snapshot limits and exclusions. Public and private definitions directly inside modules and classes are tracked. The checker analyzes syntax without importing a project or executing its code. Function-scope checks compare the surrounding AST and ignore formatting. A declaration change can be intentional and compatible.
 - Direct calls and absolute imports are checked by spelling. Dynamic dispatch, rebinding, runtime behavior, nested functions, definitions under control flow, UI outcomes and algorithmic correctness are outside this guarantee. The presence of a call does not prove that it runs.
 - An approved reference is independent of a test pass. A structural alert holds automatic tests and passing-snapshot updates. Manually requested tests still need their normal execution permissions. Untrusted code requires isolation. Resolving a warning does not run tests. The watcher's restore action for passing tests is separate.
-- Function restore is available for a flagged, unique, undecorated top-level Python function in a valid file. It replaces the whole function, including edits inside it. JS/TS, methods, missing functions and invalid Python files use separately confirmed file restore when eligible. File restore replaces every edit in the selected file. The latest pre-restore bytes are kept in the private database. New files are never deleted. A missing file can be restored if its parent remains and there is no possible rename. Test/config changes, stale checks, unsafe paths and concurrent edits can block restore. Stop other writers before confirming. Local checks cannot eliminate every filesystem race.
+- Function restore is available for a flagged and unambiguous callable in a valid file. It covers Python functions and methods, including decorators, and JS/TS functions and methods with precise source locations. It replaces edits inside the selected callable. Missing or ambiguous functions and invalid files use separately confirmed file restore when eligible. File restore replaces every edit in the selected file. The latest pre-restore bytes are kept in the private database. New files are never deleted. A missing file can be restored if its parent remains and there is no possible rename. Test/config changes, stale checks, unsafe paths and concurrent edits can block restore. Stop other writers before confirming.
 - The console keeps copies of tracked files on this PC. Keep secrets out of the project. Without a custom `VCPN_HOME`, this preview shares the default profile `.vcpn-user-a13-dev13` with other builds in this series. Removing the reference does not erase retained backups. Keep the private console URL to yourself.
 
 ## 한국어 사용법
