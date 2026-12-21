@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.0a13.dev20 · Windows setup
+
+- Added an offline Windows x64 installer that runs the Shipping demo after installation and offers separate opt-in connections for Codex and Claude Code.
+- The installer bundles the PSF Python runtime for the current Windows user. Uninstall restores managed agent settings and preserves project data.
+
 ## 0.1.0a13.dev19 · Rejection contracts
 
 - Optional `vcpn contract-check` compares an approved Python project with a candidate in a verified Hyper-V guest. It uses developer-supplied rejection cases and reports lost development checks for the measured revisions.

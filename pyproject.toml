@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "vcpn"
-version = "0.1.0a13.dev19"
+version = "0.1.0a13.dev20"
 description = "Carry approved Python and JS/TS project decisions into Codex, Claude Code, MCP hosts, and local chat proxies, flag structural regressions after edits and recheck repairs"
 keywords = ["codex-plugin", "claude-code", "structural-checks", "developer-tools", "local-llm", "regression-testing", "session-handoff", "mcp", "typescript", "javascript"]
 classifiers = [

@@ -137,3 +137,9 @@ include tests/test_release_consistency.py
 include docs/diagram-*.svg
 include tests/test_rejection_contract.py
 include docs/REJECTION_CONTRACT.md
+include windows/Setup.cs
+include windows/control.py
+include windows/build_setup.py
+include windows/vcpn.cmd
+include docs/WINDOWS_SETUP.md
+include docs/WINDOWS_SETUP_KO.md

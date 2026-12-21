@@ -7,7 +7,7 @@
 > You ask for a new display option. The edit also drops a parameter in one module and replaces the caller's input with a constant in another.
 > VCPN shows the agent the approved declaration and the changed call site. You decide which changes belong.
 
-`0.1.0a13.dev19` · [Pre-release](https://github.com/ramidarami/VCPN/releases/tag/v0.1.0a13.dev19) · `Python / JS / TS structural checks` · `Apache-2.0`
+`0.1.0a13.dev20` · [Pre-release](https://github.com/ramidarami/VCPN/releases/tag/v0.1.0a13.dev20) · `Python / JS / TS structural checks` · `Apache-2.0`
 
 [Quickstart](#quickstart) · [Connect an agent](#connect-an-agent) · [Verification](#verification) · [한국어 설치](#한국어-설치)
 
@@ -45,27 +45,33 @@ The agent receives both paths. The literal is masked. Review notes alone never f
 
 ## Quickstart
 
-Download [`vcpn-0.1.0a13.dev19-py3-none-any.whl`](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19-py3-none-any.whl) into a fresh folder and open a terminal there. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
+### Windows one-click setup
 
-[SHA-256 checksums](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/SHA256SUMS) · [Source ZIP](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/VCPN-0.1.0a13.dev19-source.zip) · [Source distribution](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19.tar.gz)
+Download and double-click the [Windows x64 installer](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/VCPN-0.1.0a13.dev20-Windows-x64-Setup.exe). It installs for your Windows user and runs the offline Shipping demo automatically. Python comes with the installer. Choose **Connect Codex** or **Connect Claude Code** if you use either tool. Run the same installer and choose **Uninstall** to restore managed connections. [Windows setup guide](docs/WINDOWS_SETUP.md)
 
-### Windows PowerShell
+### Install from the Python wheel
+
+Download the [Python wheel](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/vcpn-0.1.0a13.dev20-py3-none-any.whl) into a fresh folder and open a terminal there. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
+
+[SHA-256 checksums](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/SHA256SUMS) · [Source ZIP](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/VCPN-0.1.0a13.dev20-source.zip) · [Source distribution](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/vcpn-0.1.0a13.dev20.tar.gz)
+
+#### Windows PowerShell
 
 Use a PowerShell terminal where `python --version` shows Python 3.10, 3.11, or 3.12.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev19-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev20-py3-none-any.whl
 .\.venv\Scripts\vcpn.exe demo
 ```
 
-### macOS and Linux
+#### macOS and Linux
 
 Use a Python 3.10–3.12 installation with `venv` and `pip`. Release and IDE integration checks were run on Windows.
 
 ```sh
 python3 -m venv .venv
-./.venv/bin/python -m pip install --no-index --no-deps ./vcpn-0.1.0a13.dev19-py3-none-any.whl
+./.venv/bin/python -m pip install --no-index --no-deps ./vcpn-0.1.0a13.dev20-py3-none-any.whl
 ./.venv/bin/vcpn demo
 ```
 
@@ -109,9 +115,9 @@ Use the optional Hyper-V check to exercise developer-approved failure cases and 
 
 ## Verification
 
-| Windows dev19 checks | What they cover |
+| Windows dev20 checks | What they cover |
 | --- | --- |
-| Python 3.10.11, 3.11.17 and 3.12.10 | 760 regression tests on each installed wheel. The optional contract-check demo also ran in a disposable Hyper-V guest. |
+| Windows one-click setup | The bundled Python ran the offline demo in a fresh per-user install. Opt-in agent connection and removal were checked with temporary Windows profiles. |
 | Fresh installation | The wheel installed offline. The Shipping demo preserved the revision and passed both checks. |
 | Codex and Claude Code | Hook installation, feedback payloads, and removal in temporary profiles. |
 | Handoff and cleanup | Local MCP and relay checks used a disposable project. Removal restored untouched Claude settings byte for byte. Reinstalling left the project unregistered. |
@@ -138,12 +144,16 @@ Earlier Python real-model comparisons used Codex with Qwen Q4 on a local engine.
 
 **AI가 코드를 저장한 뒤, 기존 호출 규약이나 규칙이 깨졌는지 확인하세요.** 코딩 에이전트 훅은 승인한 구조와 달라진 지점을 알려줍니다. 콘솔에서는 테스트 실패를 확인하고 통과 파일로 복원한 뒤 다시 검사할 수 있습니다.
 
-1. [설치 휠](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19-py3-none-any.whl)을 새 폴더에 저장하세요. [SHA-256 체크섬](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/SHA256SUMS)
+**Windows에서 바로 체험하기** · [Windows x64 설치기](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/VCPN-0.1.0a13.dev20-Windows-x64-Setup.exe)를 두 번 누르면 현재 사용자에게 설치되고 오프라인 데모가 실행됩니다. Codex·Claude Code는 사용할 때만 선택해서 연결하세요. 제거할 때는 같은 설치기의 **제거** 버튼을 사용하세요. [Windows 설치·제거 안내](docs/WINDOWS_SETUP_KO.md)
+
+**기존 Python 환경에 휠로 설치하는 경우**
+
+1. [설치 휠](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/vcpn-0.1.0a13.dev20-py3-none-any.whl)을 새 폴더에 저장하세요. [SHA-256 체크섬](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev20/SHA256SUMS)
 2. 내려받은 폴더에서 PowerShell을 엽니다. `python --version`으로 3.10, 3.11, 3.12 중 하나인지 확인합니다.
 
    ```powershell
    python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev19-py3-none-any.whl
+   .\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vcpn-0.1.0a13.dev20-py3-none-any.whl
    .\.venv\Scripts\vcpn.exe demo
    ```
 
