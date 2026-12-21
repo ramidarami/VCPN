@@ -7,7 +7,7 @@
 > You ask for a new display option. The edit also drops a parameter in one module and replaces the caller's input with a constant in another.
 > VCPN shows the agent the approved declaration and the changed call site. You decide which changes belong.
 
-`0.1.0a13.dev19` · `Local release candidate` · `Python / JS / TS structural checks` · `Apache-2.0`
+`0.1.0a13.dev19` · [Pre-release](https://github.com/ramidarami/VCPN/releases/tag/v0.1.0a13.dev19) · `Python / JS / TS structural checks` · `Apache-2.0`
 
 [Quickstart](#quickstart) · [Connect an agent](#connect-an-agent) · [Verification](#verification) · [한국어 설치](#한국어-설치)
 
@@ -45,7 +45,9 @@ The agent receives both paths. The literal is masked. Review notes alone never f
 
 ## Quickstart
 
-Use `vcpn-0.1.0a13.dev19-py3-none-any.whl` from the candidate package and open a terminal in its folder. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
+Download [`vcpn-0.1.0a13.dev19-py3-none-any.whl`](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19-py3-none-any.whl) into a fresh folder and open a terminal there. The offline demo uses the bundled Shipping example and runs without a model, GPU, or API key.
+
+[SHA-256 checksums](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/SHA256SUMS) · [Source ZIP](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/VCPN-0.1.0a13.dev19-source.zip) · [Source distribution](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19.tar.gz)
 
 ### Windows PowerShell
 
@@ -107,16 +109,16 @@ Use the optional Hyper-V check to exercise developer-approved failure cases and 
 
 ## Verification
 
-| Windows candidate checks | What they cover |
+| Windows dev19 checks | What they cover |
 | --- | --- |
-| Python 3.10.11, 3.11.17 and 3.12.10 | Installed wheel regression suite. Offline replay compares 394 archived records for consistency. |
+| Python 3.10.11, 3.11.17 and 3.12.10 | 760 regression tests on each installed wheel. The optional contract-check demo also ran in a disposable Hyper-V guest. |
 | Fresh installation | The wheel installed offline. The Shipping demo preserved the revision and passed both checks. |
 | Codex and Claude Code | Hook installation, feedback payloads, and removal in temporary profiles. |
 | Handoff and cleanup | Local MCP and relay checks used a disposable project. Removal restored untouched Claude settings byte for byte. Reinstalling left the project unregistered. |
 
 **What this evidence means.** The new JS/TS diagnostics were checked against saved revisions without generating new answers. This establishes which differences the plugin reports. Model repair rates, latency and token savings for this build remain unmeasured. A clean structural check leaves runtime behavior unverified.
 
-Earlier Python real-model comparisons used Codex with Qwen4 Q4 on Basalt. On nine development projects, dev7 went from 78/108 to 103/108 independent checks (+23.15 percentage points). On two unseen projects, dev9 and the Git diff control both reached 28/28. Dev9 used 17.5% fewer tokens and took 6.87 seconds longer end to end. See [conditions and limitations](benchmarks/README.md#a13-python-plugin-comparisons).
+Earlier Python real-model comparisons used Codex with Qwen Q4 on a local engine. On nine development projects, dev7 went from 78/108 to 103/108 independent checks (+23.15 percentage points). On two unseen projects, dev9 and the Git diff control both reached 28/28. Dev9 used 17.5% fewer tokens and took 6.87 seconds longer end to end. See [conditions and limitations](benchmarks/README.md#a13-python-plugin-comparisons).
 
 <details>
 <summary><b>🔒 Safety, scope, and removal</b></summary>
@@ -136,7 +138,7 @@ Earlier Python real-model comparisons used Codex with Qwen4 Q4 on Basalt. On nin
 
 **AI가 코드를 저장한 뒤, 기존 호출 규약이나 규칙이 깨졌는지 확인하세요.** 코딩 에이전트 훅은 승인한 구조와 달라진 지점을 알려줍니다. 콘솔에서는 테스트 실패를 확인하고 통과 파일로 복원한 뒤 다시 검사할 수 있습니다.
 
-1. 로컬 후보에 포함된 `vcpn-0.1.0a13.dev19-py3-none-any.whl`을 새 폴더에 저장합니다.
+1. [설치 휠](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/vcpn-0.1.0a13.dev19-py3-none-any.whl)을 새 폴더에 저장하세요. [SHA-256 체크섬](https://github.com/ramidarami/VCPN/releases/download/v0.1.0a13.dev19/SHA256SUMS)
 2. 내려받은 폴더에서 PowerShell을 엽니다. `python --version`으로 3.10, 3.11, 3.12 중 하나인지 확인합니다.
 
    ```powershell
