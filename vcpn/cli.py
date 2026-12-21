@@ -84,10 +84,11 @@ def build_parser():
     plugin.commands(commands)
     from . import launcher
     launcher.commands(commands)
-    from . import onboarding, board
+    from . import onboarding, board, rejection_contract
     commands.add_parser('demo', help='try a regression and handoff offline in a disposable sample')
     onboarding.add_parser(commands)
     board.add_parser(commands)
+    rejection_contract.add_parser(commands)
     brief = commands.add_parser('next', help='read the next task or export an editable copy')
     brief.add_argument('--json', action='store_true')
     brief.add_argument('--draft', type=Path, help='create a new file outside the project')
@@ -400,6 +401,9 @@ def main(argv=None):
             from .walkthrough import main as demo
             demo()
             return 0
+        if args.command == 'contract-check':
+            from . import rejection_contract
+            return rejection_contract.execute(args)
         if args.command == 'start':
             from . import onboarding
             return onboarding.execute(args, Path(args.project))

@@ -135,3 +135,5 @@ include vcpn/js_support/*.cjs
 include vcpn/js_support/*.txt
 include tests/test_release_consistency.py
 include docs/diagram-*.svg
+include tests/test_rejection_contract.py
+include docs/REJECTION_CONTRACT.md

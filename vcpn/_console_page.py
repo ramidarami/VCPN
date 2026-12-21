@@ -111,7 +111,7 @@ MAP = """
 HTML = """
 <header>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#193939" stroke="#34685f"/><path d="M8 11L17 26L28 9" stroke="#61e1c4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="9" r="3.5" fill="#cefbee"/></svg>
-<strong>VCPN</strong><small>0.1.0a13.dev18</small></div>
+<strong>VCPN</strong><small>0.1.0a13.dev19</small></div>
 <nav class="tabs"><button data-tab="home" data-i="현황판|Overview"></button><button data-tab="ask" data-i="AI에게 질문|Ask AI"></button><button id="settingsTab" data-i="프로젝트 설정|Project setup"></button></nav>
 <div class="row"><span class="live"><i class="dot"></i><span id="sync">…</span></span><button id="lang">English</button><button id="stop" data-i="종료|Stop"></button></div>
 </header>

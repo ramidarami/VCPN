@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.0a13.dev19 · Rejection contracts
+
+- Optional `vcpn contract-check` compares an approved Python project with a candidate in a verified Hyper-V guest. It uses developer-supplied rejection cases and reports lost development checks for the measured revisions.
+
 ## 0.1.0a13.dev18 · Installation and recovery
 
 - Codex can install in a new Python environment after you remove the previous integration. An unchanged, unregistered catalogue stays in place. The installer refuses conflicting registrations and modified catalogues.

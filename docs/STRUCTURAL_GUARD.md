@@ -7,7 +7,7 @@ For a folder with no tests, this preview compares saved edits against a snapshot
 1. Use Python 3.10–3.12 in a fresh virtual environment. Place the release wheel in the extracted source root, install it and open a disposable copy of the example.
 
 ```sh
-python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev18-py3-none-any.whl
+python -m pip install --no-index --no-deps vcpn-0.1.0a13.dev19-py3-none-any.whl
 python -c "import shutil; shutil.copytree('examples/structure_demo', 'nightfall')"
 python -m vcpn --project nightfall console
 ```
